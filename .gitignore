@@ -1,0 +1,19 @@
+# 本机配置（含 AI key），不要提交
+config.json
+
+# 生成产物
+out/
+
+# 编辑器 / 系统
+.workbuddy-ai/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 依赖
+node_modules/
+
+# 日志
+*.log
+npm-debug.log*

@@ -1,0 +1,4883 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>eNSP 脚本生成器 · 华为 VRP 配置</title>
+<style>
+:root{
+  --bg:#f5f7fb;
+  --panel:#ffffff;
+  --panel-2:#fafbfd;
+  --border:#e4e9f1;
+  --text:#101828;
+  --muted:#667085;
+  --accent:#2563eb;
+  --accent-soft:#eef4ff;
+  --accent-line:#c7d9ff;
+  --code-bg:#0c1425;
+  --code-text:#dce6f5;
+  --code-head:#16223a;
+  --ok:#059669;
+  --warn:#b45309;
+  --danger:#dc2626;
+  --shadow:0 1px 2px rgba(16,24,40,.04), 0 8px 24px -12px rgba(16,24,40,.12);
+  --radius:12px;
+}
+html[data-theme="dark"]{
+  --bg:#080e19;
+  --panel:#0f1828;
+  --panel-2:#0b1322;
+  --border:#1d2a40;
+  --text:#e6edf9;
+  --muted:#8ba0bd;
+  --accent:#5b93ff;
+  --accent-soft:#152241;
+  --accent-line:#2a3f66;
+  --code-bg:#050a14;
+  --code-text:#dce6f5;
+  --code-head:#0d1729;
+  --ok:#34d399;
+  --warn:#fbbf24;
+  --danger:#f87171;
+  --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 28px -14px rgba(0,0,0,.7);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--text);
+  font-size:14px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  transition:background .25s,color .25s;
+}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input{font-family:inherit}
+
+/* ---------- 顶栏 ---------- */
+.topbar{
+  height:64px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 22px;background:var(--panel);border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:20;
+}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-mark{
+  width:36px;height:36px;border-radius:10px;
+  background:linear-gradient(140deg,#2563eb,#1e40af);
+  display:grid;place-items:center;flex:none;
+  box-shadow:0 4px 12px -4px rgba(37,99,235,.55);
+}
+.brand-mark svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.brand h1{font-size:15px;font-weight:650;letter-spacing:-.2px;line-height:1.2}
+.brand p{font-size:11.5px;color:var(--muted);line-height:1.3;margin-top:1px}
+.top-actions{display:flex;align-items:center;gap:8px}
+.icon-btn{
+  width:34px;height:34px;border-radius:9px;border:1px solid var(--border);
+  display:grid;place-items:center;color:var(--muted);
+  transition:.15s;background:var(--panel);
+}
+.icon-btn:hover{color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft)}
+.icon-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- 布局 ---------- */
+.layout{
+  display:grid;grid-template-columns:326px minmax(0,1fr);
+  height:calc(100vh - 64px);
+}
+.sidebar{
+  border-right:1px solid var(--border);background:var(--panel);
+  overflow-y:auto;padding:18px 16px 40px;
+  scrollbar-width:thin;
+}
+.workspace{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+
+.panel-title{
+  font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--muted);margin:0 0 10px 4px;
+}
+.panel-title:not(:first-child){margin-top:24px}
+
+/* ---------- 场景列表 ---------- */
+.scenario-list{display:flex;flex-direction:column;gap:3px}
+.sc-item{
+  display:flex;align-items:flex-start;gap:9px;padding:7px 10px;border-radius:10px;
+  border:1px solid transparent;text-align:left;transition:.14s;width:100%;
+}
+.sc-item:hover{background:var(--panel-2);border-color:var(--border)}
+.sc-item.active{background:var(--accent-soft);border-color:var(--accent-line)}
+.sc-item.active .sc-name{color:var(--accent)}
+.sc-idx{
+  width:19px;height:19px;border-radius:6px;background:var(--panel-2);
+  border:1px solid var(--border);display:grid;place-items:center;
+  font-size:10.5px;font-weight:700;color:#475467;flex:none;margin-top:1px;
+  font-variant-numeric:tabular-nums;
+}
+html[data-theme="dark"] .sc-idx{color:#a8b8d0}
+.sc-item.active .sc-idx{background:var(--accent);border-color:var(--accent);color:#fff}
+.sc-body{min-width:0;flex:1}
+.sc-name{font-size:12.8px;font-weight:600;line-height:1.35;transition:.14s}
+.sc-desc{font-size:11.2px;color:var(--muted);line-height:1.4;margin-top:1px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-tag{
+  font-size:9.5px;padding:1px 6px;border-radius:5px;background:var(--panel-2);
+  border:1px solid var(--border);color:var(--muted);flex:none;margin-top:2px;
+  font-weight:600;letter-spacing:.02em;
+}
+.sc-item.active .sc-tag{background:#fff;border-color:var(--accent-line);color:var(--accent)}
+html[data-theme="dark"] .sc-item.active .sc-tag{background:rgba(255,255,255,.06)}
+
+/* ---------- 参数栏 ---------- */
+.param-bar{
+  display:flex;gap:15px;flex-wrap:wrap;margin-top:11px;padding-top:11px;
+  border-top:1px dashed var(--border);
+}
+.param-bar .field{flex:0 0 auto;width:148px;display:flex;flex-direction:column;gap:3px}
+.param-bar .field label{font-size:10.8px;font-weight:600;color:var(--muted);letter-spacing:.01em}
+.param-bar .field input{
+  height:30px;padding:0 9px;border-radius:7px;border:1px solid var(--border);
+  background:var(--panel-2);color:var(--text);font-size:12px;
+  font-family:ui-monospace,"Cascadia Code",Consolas,monospace;
+  transition:.14s;width:100%;
+}
+.param-bar .field input:focus{
+  outline:none;border-color:var(--accent);background:var(--panel);
+  box-shadow:0 0 0 3px var(--accent-soft);
+}
+.param-bar .field input:hover{border-color:var(--accent-line)}
+.param-bar .btn.reset{align-self:flex-end;height:30px;font-size:11.5px;padding:0 11px;
+  color:var(--muted);font-weight:500}
+
+/* ---------- 工作区 ---------- */
+.ws-head{
+  padding:15px 24px 13px;border-bottom:1px solid var(--border);background:var(--panel);
+}
+.ws-head-top{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;
+}
+.ws-title{font-size:16px;font-weight:680;letter-spacing:-.2px;display:flex;align-items:center;gap:9px}
+.ws-title .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);flex:none;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}
+.ws-sub{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5;max-width:640px}
+.ws-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+.switch{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);
+  cursor:pointer;user-select:none;padding:0 2px}
+.switch input{display:none}
+.track{
+  width:32px;height:18px;border-radius:9px;background:var(--border);position:relative;
+  transition:.2s;flex:none;
+}
+.track::after{
+  content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;
+  background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2);
+}
+.switch input:checked + .track{background:var(--accent)}
+.switch input:checked + .track::after{transform:translateX(14px)}
+
+.btn{
+  height:32px;padding:0 13px;border-radius:8px;border:1px solid var(--border);
+  font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;
+  background:var(--panel);color:var(--text);transition:.14s;white-space:nowrap;
+}
+.btn:hover{border-color:var(--accent-line);color:var(--accent);background:var(--accent-soft)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn.done{color:var(--ok);border-color:var(--ok)}
+
+/* ---------- 设备 tab ---------- */
+.tabs{
+  display:flex;gap:2px;padding:0 24px;background:var(--panel);
+  border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;
+}
+.tabs::-webkit-scrollbar{display:none}
+.tab{
+  padding:9px 13px 10px;font-size:12.5px;font-weight:600;color:var(--muted);
+  border-bottom:2px solid transparent;transition:.14s;white-space:nowrap;
+  display:flex;align-items:center;gap:6px;
+}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab .model{
+  font-size:9.5px;font-weight:600;padding:1px 5px;border-radius:4px;
+  background:var(--panel-2);border:1px solid var(--border);color:var(--muted);
+}
+.tab.active .model{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+
+/* ---------- 代码区 ---------- */
+.code-wrap{flex:1;overflow:auto;padding:16px 24px 24px;background:var(--bg);min-height:0}
+.dev-card{
+  background:var(--code-bg);border-radius:var(--radius);overflow:hidden;
+  box-shadow:var(--shadow);border:1px solid rgba(255,255,255,.06);margin-bottom:14px;
+}
+.dev-card:last-child{margin-bottom:0}
+.dev-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:9px 14px;background:var(--code-head);border-bottom:1px solid rgba(255,255,255,.07);
+}
+.dev-name{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#e8eefb}
+.dev-name .badge{
+  font-size:9.5px;font-weight:700;padding:1.5px 6px;border-radius:4px;
+  background:rgba(91,147,255,.18);color:#8ab4ff;letter-spacing:.03em;
+}
+.dev-meta{font-size:10.5px;color:#7d8ea8;font-variant-numeric:tabular-nums}
+.dev-copy{
+  font-size:11px;color:#93a6c2;padding:3px 9px;border-radius:6px;
+  border:1px solid rgba(255,255,255,.1);transition:.14s;
+}
+.dev-copy:hover{color:#fff;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}
+pre{
+  margin:0;padding:14px 16px;overflow-x:auto;
+  font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Consolas,monospace;
+  font-size:12.5px;line-height:1.72;color:var(--code-text);
+  tab-size:2;
+}
+code{font-family:inherit}
+.t-cmd{color:#6ee7f9}
+.t-ip{color:#fbbf24}
+.t-if{color:#c4b5fd}
+.t-cmt{color:#5b7292;font-style:italic}
+
+/* ---------- 提示 ---------- */
+.tips{
+  border-top:1px solid var(--border);background:var(--panel);
+  padding:13px 24px 15px;max-height:190px;overflow-y:auto;flex:none;
+}
+.tips-head{
+  font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:7px;display:flex;align-items:center;gap:6px;
+}
+.tips-head svg{width:12px;height:12px;stroke:var(--warn);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tips ul{list-style:none;display:flex;flex-direction:column;gap:4px}
+.tips li{
+  font-size:12px;color:var(--muted);padding-left:14px;position:relative;line-height:1.55;
+}
+.tips li::before{
+  content:"";position:absolute;left:3px;top:8px;width:4px;height:4px;border-radius:50%;
+  background:var(--accent);opacity:.55;
+}
+.tips code{
+  font-family:ui-monospace,Consolas,monospace;font-size:11px;
+  background:var(--accent-soft);color:var(--accent);
+  padding:1px 5px;border-radius:4px;border:1px solid var(--accent-line);
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr;height:auto}
+  .sidebar{border-right:none;border-bottom:1px solid var(--border);max-height:none;
+    padding:14px 16px 16px}
+  .workspace{height:auto;min-height:60vh}
+  .code-wrap{max-height:none}
+  .tips{max-height:none}
+  .ws-head{padding:14px 16px 12px}
+  .tabs,.code-wrap{padding-left:16px;padding-right:16px}
+  .tips{padding-left:16px;padding-right:16px}
+
+  /* 场景列表转横向滚动 */
+  .scenario-list{flex-direction:row;overflow-x:auto;gap:7px;padding-bottom:8px;
+    scrollbar-width:none;margin:0 -16px;padding-left:16px;padding-right:16px}
+  .scenario-list::-webkit-scrollbar{display:none}
+  .sc-item{flex:0 0 auto;width:auto;padding:7px 11px;gap:0;border-color:var(--border);
+    background:var(--panel-2)}
+  .sc-idx,.sc-desc,.sc-tag{display:none}
+  .sc-name{white-space:nowrap;font-size:12.5px}
+
+  .param-bar .field{width:calc(50% - 8px)}
+}
+
+/* 滚动条 */
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:5px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:var(--muted);background-clip:content-box}
+
+/* ---------- 拓扑预览 ---------- */
+.topo-view{
+  background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:18px;color:var(--muted);box-shadow:var(--shadow);
+}
+.topo-view svg{width:100%;height:auto;display:block;max-height:352px}
+.topo-legend{
+  display:flex;flex-wrap:wrap;gap:13px;margin-top:12px;padding-top:12px;
+  border-top:1px solid var(--border);font-size:11px;color:var(--muted);
+}
+.topo-legend span{display:inline-flex;align-items:center;gap:5px}
+.topo-legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
+
+/* ---------- 自由拓扑编辑器 ---------- */
+.builder{display:none;grid-template-columns:168px minmax(0,1fr) 236px;height:calc(100vh - 64px)}
+body.builder-mode .layout{display:none}
+body.builder-mode .builder{display:grid}
+
+.bld-lib{border-right:1px solid var(--border);background:var(--panel);padding:14px 10px;overflow-y:auto}
+.lib-group{
+  font-size:9.5px;font-weight:700;letter-spacing:.08em;color:var(--muted);
+  margin:12px 0 4px 5px;text-transform:uppercase;
+}
+.lib-group:first-child{margin-top:0}
+.lib-item{
+  display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border-radius:8px;
+  border:1px solid transparent;text-align:left;margin-bottom:3px;transition:.14s;
+}
+.lib-item:hover{background:var(--accent-soft);border-color:var(--accent-line)}
+.lib-dot{width:9px;height:9px;border-radius:3px;flex:none}
+.lib-name{font-size:12px;font-weight:600}
+.lib-sub{font-size:9.5px;color:var(--muted);margin-left:auto;white-space:nowrap}
+.bld-tip{font-size:10.5px;color:var(--muted);line-height:1.5;margin-top:12px;padding:0 3px}
+
+.bld-main{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.bld-tools{
+  display:flex;align-items:center;gap:7px;padding:8px 13px;flex:none;
+  border-bottom:1px solid var(--border);background:var(--panel);
+}
+.bld-tools .btn.sm{height:28px;padding:0 11px;font-size:11.5px;border-radius:7px}
+.bld-tools .btn.sm.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.bld-hint{font-size:11px;color:var(--muted);margin-left:4px}
+
+.bld-canvas{
+  flex:1;position:relative;overflow:hidden;
+  background-image:radial-gradient(circle, var(--border) 1px, transparent 1px);
+  background-size:24px 24px;
+}
+#bldSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+
+.node{
+  position:absolute;transform:translate(-50%,-50%);z-index:2;
+  cursor:grab;user-select:none;text-align:center;
+}
+.node:active{cursor:grabbing}
+.node-box{
+  min-width:56px;padding:7px 10px;border-radius:9px;font-size:12px;font-weight:650;
+  border:1.6px solid;background:var(--panel);transition:.12s;white-space:nowrap;
+  font-family:ui-monospace,Consolas,monospace;
+}
+.node.sel .node-box{box-shadow:0 0 0 3px var(--accent-soft),0 0 0 4px var(--accent)}
+.node.linkfrom .node-box{box-shadow:0 0 0 3px rgba(37,99,235,.25);border-style:dashed}
+.node-model{font-size:9px;color:var(--muted);margin-top:3px}
+.node-empty{
+  position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);
+  text-align:center;color:var(--muted);font-size:12px;line-height:1.9;
+  pointer-events:none;z-index:0;
+}
+.node-empty b{display:block;font-size:13px;color:var(--text);font-weight:650;margin-bottom:3px}
+#bldOpenBtn.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+
+/* ---------- AI 生成弹层 ---------- */
+.ai-mask{
+  position:fixed;inset:0;z-index:80;display:none;
+  background:rgba(8,14,25,.42);backdrop-filter:blur(3px);
+  align-items:center;justify-content:center;padding:24px;
+}
+.ai-mask.open{display:flex}
+.ai-panel{
+  width:min(680px,100%);max-height:86vh;display:flex;flex-direction:column;
+  background:var(--panel);border:1px solid var(--border);border-radius:14px;
+  box-shadow:0 24px 60px -20px rgba(8,14,25,.45);overflow:hidden;
+}
+.ai-head{
+  display:flex;align-items:center;gap:9px;padding:14px 16px;flex:none;
+  border-bottom:1px solid var(--border);
+}
+.ai-head svg{width:16px;height:16px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ai-title{font-size:13.5px;font-weight:650}
+.ai-model{font-size:10.5px;color:var(--muted);margin-left:auto;font-family:ui-monospace,Consolas,monospace}
+.ai-gear{
+  width:26px;height:26px;flex:none;border-radius:7px;border:1px solid var(--border);
+  background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center;
+}
+.ai-gear:hover{color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft)}
+.ai-gear.on{color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft)}
+.ai-gear svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ai-cfg{display:none;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--panel-2)}
+.ai-cfg.open{display:block}
+.ai-cfg-row{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;gap:9px;margin-bottom:7px}
+.ai-cfg-row label{font-size:10.5px;font-weight:600;color:var(--muted)}
+.ai-cfg-row input{
+  height:29px;padding:0 9px;border-radius:7px;border:1px solid var(--border);
+  background:var(--panel);color:var(--text);font-size:11.5px;
+  font-family:ui-monospace,Consolas,monospace;width:100%;
+}
+.ai-cfg-row input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.ai-cfg-foot{display:flex;align-items:center;gap:7px;margin-top:9px}
+.ai-cfg-foot .btn{height:28px;font-size:11.5px}
+.ai-cfg-msg{font-size:10.5px;color:var(--muted);margin-right:auto;line-height:1.4}
+.ai-cfg-msg.ok{color:var(--ok)}
+.ai-cfg-msg.err{color:var(--danger)}
+.ai-cfg-tip{font-size:10px;color:var(--muted);margin-top:8px;line-height:1.5}
+.ai-body{padding:14px 16px;overflow-y:auto;flex:1;min-height:0}
+.ai-label{font-size:11px;font-weight:650;color:var(--muted);margin-bottom:6px}
+.ai-label-row{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.ai-label-row .ai-label{margin-bottom:0}
+.ai-label-row .btn{margin-left:auto;height:25px;font-size:11px;padding:0 10px}
+.ai-file{
+  display:none;align-items:center;gap:7px;margin-bottom:8px;padding:6px 9px;
+  border-radius:8px;border:1px solid var(--accent-line);background:var(--accent-soft);
+  font-size:11px;min-width:0;
+}
+.ai-file.show{display:flex}
+.ai-file img{width:40px;height:30px;object-fit:cover;border-radius:4px;flex:none;border:1px solid var(--border)}
+.ai-file .nm{color:var(--accent);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-file .sz{color:var(--muted);font-size:10px;flex:none;font-family:ui-monospace,Consolas,monospace}
+.ai-file .rm{
+  margin-left:auto;flex:none;width:20px;height:20px;border-radius:5px;border:none;
+  background:transparent;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;
+}
+.ai-file .rm:hover{color:var(--danger)}
+#aiInput{
+  width:100%;min-height:86px;max-height:200px;resize:vertical;
+  padding:10px 11px;border-radius:9px;border:1px solid var(--border);
+  background:var(--panel-2);color:var(--text);font-size:13px;line-height:1.65;
+  font-family:inherit;
+}
+#aiInput:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.ai-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.ai-chip{
+  font-size:11px;padding:4px 9px;border-radius:20px;border:1px solid var(--border);
+  color:var(--muted);background:var(--panel-2);transition:.14s;
+}
+.ai-chip:hover{color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft)}
+.ai-out{
+  display:none;margin-top:12px;padding:10px 11px;border-radius:9px;
+  background:var(--code-bg);color:var(--code-text);font-size:11px;line-height:1.6;
+  font-family:ui-monospace,Consolas,monospace;max-height:220px;overflow:auto;
+  white-space:pre-wrap;word-break:break-all;
+}
+.ai-out.show{display:block}
+.ai-out .ai-err{color:#fca5a5}
+.ai-sum{
+  display:none;margin-top:12px;border:1px solid var(--border);border-radius:10px;
+  padding:11px 12px;background:var(--panel-2);
+}
+.ai-sum.show{display:block}
+.ai-sum-h{font-size:12px;font-weight:650;margin-bottom:5px}
+.ai-sum-d{font-size:11.5px;color:var(--muted);line-height:1.6}
+.ai-sum-k{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap}
+.ai-sum-k span{font-size:11px;color:var(--muted)}
+.ai-sum-k b{color:var(--text);font-size:13px;font-family:ui-monospace,Consolas,monospace}
+.ai-list{margin:8px 0 0 16px;font-size:11.5px;line-height:1.75}
+.ai-list.err{color:var(--danger)}
+.ai-list.warn{color:var(--warn)}
+.ai-foot{
+  display:flex;align-items:center;gap:8px;padding:11px 16px;flex:none;
+  border-top:1px solid var(--border);background:var(--panel-2);
+}
+.ai-note{font-size:10.5px;color:var(--muted);margin-right:auto}
+.ai-foot .btn{height:32px;font-size:12.5px}
+
+/* ---------- IP 规划弹层 ---------- */
+.ip-panel{
+  width:min(760px,100%);max-height:86vh;display:flex;flex-direction:column;
+  background:var(--panel);border:1px solid var(--border);border-radius:14px;
+  box-shadow:0 24px 60px -20px rgba(8,14,25,.45);overflow:hidden;
+}
+.ip-body{padding:14px 16px;overflow-y:auto;flex:1;min-height:0}
+.ip-sec{margin-bottom:16px}
+.ip-sec:last-child{margin-bottom:0}
+.ip-sec-hd{
+  display:flex;align-items:center;gap:8px;margin-bottom:8px;
+  font-size:11.5px;font-weight:650;color:var(--text);
+}
+.ip-sec-hd .btn{margin-left:auto;height:26px;font-size:11px}
+.ip-sec-note{font-size:10.5px;font-weight:400;color:var(--muted)}
+.ip-nets,.ip-links{display:flex;flex-direction:column;gap:6px}
+.ip-net,.ip-link{
+  display:grid;align-items:center;gap:7px;
+  padding:7px 9px;border-radius:9px;border:1px solid var(--border);
+  background:var(--panel-2);font-size:11.5px;
+}
+.ip-net{grid-template-columns:minmax(0,1fr) 132px 62px 26px}
+.ip-link{grid-template-columns:minmax(0,1fr) 132px minmax(0,1.15fr)}
+.ip-net input,.ip-link select{
+  height:27px;padding:0 7px;border-radius:6px;border:1px solid var(--border);
+  background:var(--panel);color:var(--text);font-size:11.5px;
+  font-family:ui-monospace,Consolas,monospace;width:100%;
+}
+.ip-net input:focus,.ip-link select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.ip-net input.bad{border-color:var(--danger)}
+.ip-del{
+  width:26px;height:26px;border-radius:6px;border:1px solid var(--border);
+  background:transparent;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;
+}
+.ip-del:hover{color:var(--danger);border-color:var(--danger)}
+.ip-ep{
+  display:flex;align-items:center;gap:6px;font-family:ui-monospace,Consolas,monospace;
+  font-size:11px;color:var(--muted);min-width:0;
+}
+.ip-ep b{color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ip-ep .ip-addr{color:var(--accent);font-weight:600;margin-left:auto;flex:none}
+.ip-ep .ip-addr.dim{color:var(--muted);font-weight:400}
+.ip-arrow{color:var(--muted);opacity:.6;flex:none}
+.ip-empty{font-size:11px;color:var(--muted);padding:10px 2px;line-height:1.6}
+.ip-foot{
+  display:flex;align-items:center;gap:8px;padding:11px 16px;flex:none;
+  border-top:1px solid var(--border);background:var(--panel-2);
+}
+.ip-foot .btn{height:32px;font-size:12.5px}
+.ip-note{font-size:10.5px;color:var(--muted);margin-right:auto}
+
+.bld-side{
+  border-left:1px solid var(--border);background:var(--panel);padding:14px 13px;
+  display:flex;flex-direction:column;overflow-y:auto;
+}
+.bld-props{flex:1;min-height:0}
+.bld-empty{font-size:11.5px;color:var(--muted)}
+.prop-row{margin-bottom:10px}
+.prop-row label{display:block;font-size:10.5px;font-weight:600;color:var(--muted);margin-bottom:3px}
+.prop-row input{
+  width:100%;height:29px;padding:0 8px;border-radius:7px;border:1px solid var(--border);
+  background:var(--panel-2);color:var(--text);font-size:12px;
+  font-family:ui-monospace,Consolas,monospace;
+}
+.prop-row input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.prop-row input:disabled{color:var(--muted);background:transparent;cursor:default}
+.prop-row input.bad{border-color:var(--danger)}
+.prop-row input.bad:focus{box-shadow:0 0 0 3px rgba(220,38,38,.14)}
+.prop-warn{font-size:10px;color:var(--danger);margin-top:-5px;margin-bottom:9px;line-height:1.4}
+.prop-ports{margin-top:6px;max-height:198px;overflow-y:auto;padding-right:2px}
+.prop-ports div{
+  font-size:10.5px;font-family:ui-monospace,Consolas,monospace;color:var(--muted);
+  padding:2px 0;display:flex;justify-content:space-between;
+}
+.port-row{display:flex;align-items:center;gap:4px;padding:2px 0}
+.port-nm{flex:none;min-width:48px;color:var(--muted);font-size:10px;font-family:ui-monospace,Consolas,monospace}
+.port-row.used .port-nm{color:var(--text)}
+.port-idle{font-size:10px;color:var(--muted);opacity:.7}
+.port-peer{flex:none;font-size:9.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44px}
+.port-ip{
+  flex:1;min-width:0;height:22px;padding:0 5px;border-radius:5px;
+  border:1px solid var(--border);background:var(--panel-2);color:var(--muted);
+  font-size:10px;font-family:ui-monospace,Consolas,monospace;
+}
+.port-ip::placeholder{color:var(--muted);opacity:.65}
+.port-ip:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft);color:var(--text)}
+.port-ip.set{color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft);font-weight:600}
+.port-ip.bad{border-color:var(--danger);color:var(--danger)}
+.prop-ports div.used{color:var(--accent)}
+.prop-cfg{margin-top:10px}
+.prop-cfg summary{
+  font-size:10.5px;font-weight:650;color:var(--muted);cursor:pointer;
+  list-style:none;padding:5px 8px;border:1px solid var(--border);border-radius:7px;
+  background:var(--panel-2);
+}
+.prop-cfg summary::-webkit-details-marker{display:none}
+.prop-cfg summary:hover{color:var(--accent);border-color:var(--accent-line)}
+.prop-cfg pre{
+  margin-top:6px;font-size:10px;line-height:1.6;max-height:180px;overflow:auto;
+  background:var(--panel-2);border:1px solid var(--border);border-radius:7px;
+  padding:7px 8px;white-space:pre-wrap;word-break:break-all;color:var(--muted);
+  font-family:ui-monospace,Consolas,monospace;
+}
+.bld-actions{display:flex;flex-direction:column;gap:6px;padding-top:12px;border-top:1px solid var(--border);flex:none}
+.bld-actions .btn{height:32px;font-size:12px;justify-content:center}
+
+@media (max-width:900px){
+  .builder{grid-template-columns:1fr;grid-template-rows:auto 1fr auto;height:auto}
+  .bld-lib{
+    border-right:none;border-bottom:1px solid var(--border);
+    display:flex;flex-wrap:nowrap;gap:5px;padding:9px 10px;
+    overflow-x:auto;overflow-y:hidden;
+  }
+  .bld-lib .panel-title,.bld-lib .lib-group{display:none}
+  #devLib{display:contents}
+  .lib-item{width:auto;margin-bottom:0;flex:none}
+  .bld-tip{display:none}
+  .bld-canvas{min-height:380px}
+  .bld-side{border-left:none;border-top:1px solid var(--border)}
+}
+
+/* ---------- 执行面板 ---------- */
+.exec-panel{
+  position:fixed;left:0;right:0;bottom:0;height:0;overflow:hidden;z-index:60;
+  background:var(--code-bg);border-top:1px solid rgba(255,255,255,.1);
+  display:flex;flex-direction:column;
+  transition:height .26s cubic-bezier(.4,0,.2,1);
+  box-shadow:0 -10px 40px -16px rgba(0,0,0,.55);
+}
+.exec-panel.open{height:min(360px,62vh)}
+.exec-bar{
+  display:flex;align-items:center;gap:8px;padding:8px 14px;flex:none;
+  background:var(--code-head);border-bottom:1px solid rgba(255,255,255,.08);
+}
+.exec-title{font-size:12px;font-weight:650;color:#e8eefb;margin-right:2px;white-space:nowrap}
+.exec-select{
+  height:27px;padding:0 8px;border-radius:6px;font-size:11.5px;max-width:150px;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);
+  color:#dce6f5;font-family:ui-monospace,Consolas,monospace;outline:none;cursor:pointer;
+}
+.exec-select option{background:#16223a;color:#dce6f5}
+.exec-status{font-size:11px;color:#7d8ea8;font-variant-numeric:tabular-nums;white-space:nowrap}
+.exec-status.ok{color:#34d399}
+.exec-status.err{color:#f87171}
+.exec-spacer{flex:1}
+.exec-panel .btn{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);color:#dce6f5}
+.exec-panel .btn:hover{background:rgba(255,255,255,.13);color:#fff;border-color:rgba(255,255,255,.24)}
+.exec-panel .btn.primary{background:#2563eb;border-color:#2563eb;color:#fff}
+.exec-panel .btn.primary:hover{background:#1d4ed8;border-color:#1d4ed8}
+.exec-panel .btn.sm{height:27px;padding:0 10px;font-size:11.5px;border-radius:6px}
+.exec-close{
+  width:26px;height:26px;border-radius:6px;color:#93a6c2;font-size:16px;line-height:1;
+  display:grid;place-items:center;transition:.14s;
+}
+.exec-close:hover{background:rgba(255,255,255,.1);color:#fff}
+.exec-body{
+  flex:1;overflow-y:auto;padding:10px 14px;
+  font-family:ui-monospace,"Cascadia Code",Consolas,monospace;
+  font-size:12px;line-height:1.7;color:var(--code-text);
+}
+.exec-line{white-space:pre-wrap;word-break:break-word}
+.exec-line .mark{font-weight:700;margin-right:3px}
+.exec-line.ok .mark{color:#34d399}
+.exec-line.err .mark{color:#f87171}
+.exec-line .cmd{color:#8ab4ff}
+.exec-line .out{color:#7d8ea8;display:block;padding-left:18px;font-size:11.5px}
+.exec-line.sys{color:#6ee7f9}
+.exec-line.sys + .exec-line.sys{margin-top:2px}
+
+.toast{
+  position:fixed;bottom:24px;left:50%;transform:translate(-50%,14px);
+  background:var(--text);color:var(--bg);padding:8px 16px;border-radius:8px;
+  font-size:12.5px;font-weight:600;opacity:0;pointer-events:none;transition:.22s;z-index:99;
+  box-shadow:0 8px 24px -8px rgba(0,0,0,.4);
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.4"/><circle cx="5" cy="18" r="2.4"/><circle cx="19" cy="18" r="2.4"/><path d="M12 7.4v4.2M10.6 13.4 6.4 16.2M13.4 13.4l4.2 2.8"/></svg>
+    </div>
+    <div>
+      <h1>eNSP 脚本生成器</h1>
+      <p>华为 VRP 配置 · 路由 / 交换 / 防火墙 / 无线</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button class="btn" id="aiOpenBtn" title="用一句话描述需求，自动生成拓扑和配置">
+      <svg viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18 15l.9 2.1 2.1.9-2.1.9L18 21l-.9-2.1-2.1-.9 2.1-.9z"/></svg>
+      AI 生成
+    </button>
+    <button class="btn" id="bldOpenBtn" title="自由拖拽设备搭拓扑，直接导出 .topo">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="8.5" y="14" width="7" height="7" rx="1.6"/><path d="M6.5 10v2.6h11V10M12 12.6V14"/></svg>
+      自由拓扑
+    </button>
+    <button class="icon-btn" id="themeBtn" title="切换主题">
+      <svg id="themeIcon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="sidebar">
+    <div class="panel-title">实验场景</div>
+    <div class="scenario-list" id="scenarioList"></div>
+  </aside>
+
+  <section class="workspace">
+    <div class="ws-head">
+      <div class="ws-head-top">
+        <div style="min-width:0">
+          <div class="ws-title"><span class="dot"></span><span id="wsName">—</span></div>
+          <div class="ws-sub" id="wsDesc"></div>
+        </div>
+        <div class="ws-tools">
+          <label class="switch" title="开启后保留 # 分节注释，用于保存为 .cfg 文件">
+            <input type="checkbox" id="cmtToggle">
+            <span class="track"></span>
+            <span>注释</span>
+          </label>
+          <button class="btn" id="copyAllBtn">
+            <svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            复制当前
+          </button>
+          <button class="btn primary" id="dlAllBtn">
+            <svg viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5M4 21h16"/></svg>
+            下载配置
+          </button>
+          <button class="btn" id="dlTopoBtn" title="生成 eNSP 可直接打开的 .topo 文件">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="8.5" y="14" width="7" height="7" rx="1"/><path d="M6.5 10v2.5h11V10M12 12.5V14"/></svg>
+            下载拓扑
+          </button>
+          <button class="btn" id="openExecBtn" title="把当前设备脚本执行到 eNSP，实时看回显">
+            <svg viewBox="0 0 24 24"><path d="M8 5.6v12.8L19 12z"/></svg>
+            执行
+          </button>
+        </div>
+      </div>
+      <div class="param-bar" id="paramForm"></div>
+    </div>
+
+    <div class="tabs" id="tabs"></div>
+    <div class="code-wrap" id="codeWrap"></div>
+    <div class="tips">
+      <div class="tips-head">
+        <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        配置要点
+      </div>
+      <ul id="tipsList"></ul>
+    </div>
+  </section>
+</main>
+
+<section class="builder" id="builder">
+  <aside class="bld-lib">
+    <div class="panel-title">设备库</div>
+    <div id="devLib"></div>
+    <p class="bld-tip">点一下加进画布<br>可拖动摆放</p>
+  </aside>
+  <div class="bld-main">
+    <div class="bld-tools">
+      <button class="btn sm" id="bldLinkBtn">连线</button>
+      <button class="btn sm" id="bldIpBtn">IP 规划</button>
+      <button class="btn sm" id="bldDelBtn">删除选中</button>
+      <button class="btn sm" id="bldClearBtn">清空</button>
+      <span class="bld-hint" id="bldHint">从左侧点设备加入画布</span>
+    </div>
+    <div class="bld-canvas" id="bldCanvas">
+      <svg id="bldSvg"></svg>
+    </div>
+  </div>
+  <aside class="bld-side">
+    <div class="panel-title">属性</div>
+    <div id="bldProps" class="bld-props">
+      <p class="bld-empty">未选中设备</p>
+    </div>
+    <div class="bld-actions">
+      <button class="btn primary" id="bldTopoBtn">下载 .topo</button>
+      <button class="btn" id="bldScriptBtn">下载配置</button>
+      <button class="btn" id="bldExecBtn" title="把选中设备的基础配置下发到 eNSP">执行选中设备</button>
+      <button class="btn" id="bldBackBtn">返回场景</button>
+    </div>
+  </aside>
+</section>
+
+<div class="exec-panel" id="execPanel">
+  <div class="exec-bar">
+    <span class="exec-title">执行到 eNSP</span>
+    <select id="portSel" class="exec-select"><option value="">未扫描</option></select>
+    <button class="btn sm" id="scanBtn">扫描设备</button>
+    <span class="exec-status" id="execStatus">未连接</span>
+    <span class="exec-spacer"></span>
+    <button class="btn primary sm" id="runBtn">开始执行</button>
+    <button class="exec-close" id="closeExec" title="收起">×</button>
+  </div>
+  <div class="exec-body" id="execBody">
+    <div class="exec-line sys">点「扫描设备」发现正在运行的 eNSP 设备，选中端口后点「开始执行」。</div>
+    <div class="exec-line sys">前提：eNSP 已打开拓扑、设备已启动（绿色）；执行时请关闭 eNSP 里的设备命令行窗口，避免抢占。</div>
+  </div>
+</div>
+
+<div class="ai-mask" id="ipMask">
+  <div class="ip-panel">
+    <div class="ai-head">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="3"/></svg>
+      <span class="ai-title">IP 规划</span>
+      <span class="ai-model">给每条链路分网段，自动算两端地址</span>
+      <button class="exec-close" id="ipClose" title="关闭">×</button>
+    </div>
+    <div class="ip-body">
+      <div class="ip-sec">
+        <div class="ip-sec-hd">
+          <span>网段</span>
+          <span class="ip-sec-note">VLAN 号用于交换机 Vlanif，留空则只配路由口</span>
+          <button class="btn sm" id="ipAddNet">+ 网段</button>
+        </div>
+        <div class="ip-nets" id="ipNets"></div>
+      </div>
+      <div class="ip-sec">
+        <div class="ip-sec-hd">
+          <span>链路分配</span>
+          <span class="ip-sec-note">同网段里路由/防火墙取 .1，终端从 .10 起</span>
+          <button class="btn sm" id="ipAutoBtn">自动分配</button>
+        </div>
+        <div class="ip-links" id="ipLinks"></div>
+      </div>
+    </div>
+    <div class="ip-foot">
+      <span class="ip-note" id="ipNote"></span>
+      <button class="btn" id="ipCancel">取消</button>
+      <button class="btn primary" id="ipSave">保存并写入配置</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="ai-mask" id="aiMask">
+  <div class="ai-panel">
+    <div class="ai-head">
+      <svg viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18 15l.9 2.1 2.1.9-2.1.9L18 21l-.9-2.1-2.1-.9 2.1-.9z"/></svg>
+      <span class="ai-title">用一句话生成实验</span>
+      <span class="ai-model" id="aiModel"></span>
+      <button class="ai-gear" id="aiCfgBtn" title="配置模型接口">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+      <button class="exec-close" id="aiClose" title="关闭">×</button>
+    </div>
+    <div class="ai-cfg" id="aiCfg">
+      <div class="ai-cfg-row">
+        <label>接口地址</label>
+        <input id="cfgBase" placeholder="https://api.deepseek.com" spellcheck="false">
+      </div>
+      <div class="ai-cfg-row">
+        <label>模型</label>
+        <input id="cfgModel" placeholder="deepseek-chat" spellcheck="false">
+      </div>
+      <div class="ai-cfg-row">
+        <label>API Key</label>
+        <input id="cfgKey" type="password" placeholder="sk-... 留空表示不修改" spellcheck="false">
+      </div>
+      <div class="ai-cfg-row">
+        <label>视觉模型</label>
+        <input id="cfgVision" placeholder="留空则不能识别图片，如 qwen-vl-max" spellcheck="false">
+      </div>
+      <div class="ai-cfg-foot">
+        <span class="ai-cfg-msg" id="cfgMsg"></span>
+        <button class="btn sm" id="cfgTest">测试连接</button>
+        <button class="btn primary sm" id="cfgSave">保存</button>
+      </div>
+      <p class="ai-cfg-tip">Key 只写到本机的 config.json，网页读不到它。换模型只改这三项即可。</p>
+    </div>
+    <div class="ai-body">
+      <div class="ai-label-row">
+        <span class="ai-label">实验需求</span>
+        <button class="btn sm" id="aiUpBtn" title="支持 .docx / .txt / .md 和拓扑截图">上传报告 / 拓扑图</button>
+        <input type="file" id="aiFile" hidden accept=".txt,.md,.cfg,.log,.docx,image/png,image/jpeg,image/webp,image/bmp">
+      </div>
+      <div class="ai-file" id="aiFileTag"></div>
+      <textarea id="aiInput" placeholder="例如：两台 PC 接到 S5700，再上联 AR2220，AR 做网关和 NAT 出口，PC 从 DHCP 拿地址"></textarea>
+      <div class="ai-chips" id="aiChips"></div>
+      <div class="ai-out" id="aiOut"></div>
+      <div class="ai-sum" id="aiSum"></div>
+    </div>
+    <div class="ai-foot">
+      <span class="ai-note">生成结果请核对后再执行</span>
+      <button class="btn" id="aiCancel">取消</button>
+      <button class="btn primary" id="aiGo">生成</button>
+      <button class="btn primary" id="aiApply" style="display:none">应用到画布</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   场景定义
+   每个场景：id / name / tag / desc / params / tips / build(p)
+   build 返回 [{name, model, script}]
+   脚本内 # 开头的行是注释，纯净模式会被剥离
+   ============================================================ */
+const SCENARIOS = [
+  {
+    id: "vlan-l3",
+    name: "VLAN 间路由",
+    tag: "二层",
+    desc: "三层交换机用 VLANIF 做网关，两个 VLAN 互访",
+    params: [
+      { key: "vlanA", label: "VLAN A ID", value: 10, type: "number" },
+      { key: "vlanB", label: "VLAN B ID", value: 20, type: "number" },
+      { key: "net", label: "网段前缀", value: "192.168" }
+    ],
+    tips: [
+      "交换机配 IP 只能配在 <code>Vlanif</code> 上，物理口写 <code>ip address</code> 会报错",
+      "<code>vlan batch</code> 必须早于 <code>port default vlan</code>",
+      "PC 的默认网关填 VLANIF 地址，不是交换机管理地址"
+    ],
+    build: p => {
+      const gwA = p.net + "." + p.vlanA + ".1";
+      const gwB = p.net + "." + p.vlanB + ".1";
+      return [{
+        name: "SW1", model: "S5700",
+        script:
+`# 三层交换机 VLAN 间路由
+system-view
+sysname SW1
+undo info-center enable
+
+# 创建 VLAN
+vlan batch ${p.vlanA} ${p.vlanB}
+
+# VLAN 网关
+interface Vlanif ${p.vlanA}
+ ip address ${gwA} 24
+interface Vlanif ${p.vlanB}
+ ip address ${gwB} 24
+
+# 终端接入端口
+interface GigabitEthernet 0/0/1
+ port link-type access
+ port default vlan ${p.vlanA}
+interface GigabitEthernet 0/0/2
+ port link-type access
+ port default vlan ${p.vlanB}
+
+return
+save
+y`
+      }];
+    }
+  },
+  {
+    id: "single-arm",
+    name: "单臂路由",
+    tag: "二层",
+    desc: "AR 路由器子接口做 VLAN 网关，交换机透传",
+    params: [
+      { key: "vlanA", label: "VLAN A ID", value: 10, type: "number" },
+      { key: "vlanB", label: "VLAN B ID", value: 20, type: "number" },
+      { key: "net", label: "网段前缀", value: "192.168" }
+    ],
+    tips: [
+      "子接口必须配 <code>arp broadcast enable</code>，漏了 VLAN 内 ping 不通网关",
+      "<code>dot1q termination vid</code> 的 VID 要和 VLAN ID 一致",
+      "交换机上联口必须是 trunk 且放行这两个 VLAN"
+    ],
+    build: p => {
+      const gwA = p.net + "." + p.vlanA + ".1";
+      const gwB = p.net + "." + p.vlanB + ".1";
+      return [{
+        name: "R1", model: "AR2220",
+        script:
+`# 单臂路由：子接口做 VLAN 网关
+system-view
+sysname R1
+undo info-center enable
+
+interface GigabitEthernet 0/0/0
+ undo shutdown
+
+interface GigabitEthernet 0/0/0.${p.vlanA}
+ dot1q termination vid ${p.vlanA}
+ ip address ${gwA} 24
+ arp broadcast enable
+
+interface GigabitEthernet 0/0/0.${p.vlanB}
+ dot1q termination vid ${p.vlanB}
+ ip address ${gwB} 24
+ arp broadcast enable
+
+return
+save
+y`
+      }, {
+        name: "SW1", model: "S5700",
+        script:
+`# 交换机侧：接入 + Trunk
+system-view
+sysname SW1
+undo info-center enable
+
+vlan batch ${p.vlanA} ${p.vlanB}
+
+interface GigabitEthernet 0/0/1
+ port link-type access
+ port default vlan ${p.vlanA}
+
+interface GigabitEthernet 0/0/2
+ port link-type access
+ port default vlan ${p.vlanB}
+
+interface GigabitEthernet 0/0/24
+ port link-type trunk
+ port trunk allow-pass vlan ${p.vlanA} ${p.vlanB}
+
+return
+save
+y`
+      }];
+    }
+  },
+  {
+    id: "static-route",
+    name: "静态路由互联",
+    tag: "三层",
+    desc: "两台路由器通过 /30 互联，静态路由打通两侧内网",
+    params: [
+      { key: "link", label: "互联网段", value: "10.0.0" },
+      { key: "netA", label: "R1 内网", value: "192.168.1" },
+      { key: "netB", label: "R2 内网", value: "192.168.2" }
+    ],
+    tips: [
+      "<code>ip route-static</code> 的下一跳必须在直连网段内，否则路由不生效",
+      "/30 网段只有两个可用地址，互联用最省",
+      "用 <code>preference 80</code> 可以做浮动备份路由"
+    ],
+    build: p => [{
+      name: "R1", model: "AR2220",
+      script:
+`# R1：静态路由
+system-view
+sysname R1
+undo info-center enable
+
+interface GigabitEthernet 0/0/0
+ ip address ${p.link}.1 30
+ undo shutdown
+interface GigabitEthernet 0/0/1
+ ip address ${p.netA}.1 24
+ undo shutdown
+
+ip route-static ${p.netB}.0 24 ${p.link}.2
+
+return
+save
+y`
+    }, {
+      name: "R2", model: "AR2220",
+      script:
+`# R2：静态路由
+system-view
+sysname R2
+undo info-center enable
+
+interface GigabitEthernet 0/0/0
+ ip address ${p.link}.2 30
+ undo shutdown
+interface GigabitEthernet 0/0/1
+ ip address ${p.netB}.1 24
+ undo shutdown
+
+ip route-static ${p.netA}.0 24 ${p.link}.1
+
+return
+save
+y`
+    }]
+  },
+  {
+    id: "ospf-single",
+    name: "OSPF 单区域",
+    tag: "路由",
+    desc: "三台路由器链式组网，全部划入 area 0",
+    params: [
+      { key: "link1", label: "R1-R2 网段", value: "10.0.0" },
+      { key: "link2", label: "R2-R3 网段", value: "10.0.1" },
+      { key: "netA", label: "R1 内网", value: "192.168.1" },
+      { key: "netC", label: "R3 内网", value: "192.168.3" }
+    ],
+    tips: [
+      "<code>network</code> 后面是网段 + 反掩码，不是接口 IP",
+      "Router ID 显式指定，避免选举结果不符合预期",
+      "邻居卡在 Init/ExStart 先查两端 MTU 和区域号是否一致"
+    ],
+    build: p => [{
+      name: "R1", model: "AR2220",
+      script:
+`# R1：OSPF area 0
+system-view
+sysname R1
+undo info-center enable
+
+interface LoopBack 0
+ ip address 1.1.1.1 32
+interface GigabitEthernet 0/0/0
+ ip address ${p.link1}.1 30
+ undo shutdown
+interface GigabitEthernet 0/0/1
+ ip address ${p.netA}.1 24
+ undo shutdown
+
+ospf 1 router-id 1.1.1.1
+ area 0
+  network ${p.link1}.0 0.0.0.3
+  network ${p.netA}.0 0.0.0.255
+  network 1.1.1.1 0.0.0.0
+
+return
+save
+y`
+    }, {
+      name: "R2", model: "AR2220",
+      script:
+`# R2：OSPF area 0（中间转发）
+system-view
+sysname R2
+undo info-center enable
+
+interface LoopBack 0
+ ip address 2.2.2.2 32
+interface GigabitEthernet 0/0/0
+ ip address ${p.link1}.2 30
+ undo shutdown
+interface GigabitEthernet 0/0/1
+ ip address ${p.link2}.1 30
+ undo shutdown
+
+ospf 1 router-id 2.2.2.2
+ area 0
+  network ${p.link1}.0 0.0.0.3
+  network ${p.link2}.0 0.0.0.3
+  network 2.2.2.2 0.0.0.0
+
+return
+save
+y`
+    }, {
+      name: "R3", model: "AR2220",
+      script:
+`# R3：OSPF area 0
+system-view
+sysname R3
+undo info-center enable
+
+interface LoopBack 0
+ ip address 3.3.3.3 32
+interface GigabitEthernet 0/0/0
+ ip address ${p.link2}.2 30
+ undo shutdown
+interface GigabitEthernet 0/0/1
+ ip address ${p.netC}.1 24
+ undo shutdown
+
+ospf 1 router-id 3.3.3.3
+ area 0
+  network ${p.link2}.0 0.0.0.3
+  network ${p.netC}.0 0.0.0.255
+  network 3.3.3.3 0.0.0.0
+
+return
+save
+y`
+    }]
+  },
+  {
+    id: "ospf-multi",
+    name: "OSPF 多区域",
+    tag: "路由",
+    desc: "四个区域 + 虚连接，area 2 通过 area 1 接入骨干",
+    params: [
+      { key: "l1", label: "R1-R2 网段", value: "10.0.0" },
+      { key: "l2", label: "R2-R3 网段", value: "10.1.0" },
+      { key: "l3", label: "R3-R4 网段", value: "10.2.0" },
+      { key: "l4", label: "R4-R5 网段", value: "10.3.0" }
+    ],
+    tips: [
+      "虚连接两端都要配 <code>vlink-peer</code>，填对方的 Router ID",
+      "非骨干区域必须有 ABR 直连 area 0，否则要用虚连接",
+      "<code>display ospf vlink</code> 看虚连接状态是否 Full"
+    ],
+    build: p => [{
+      name: "R1", model: "AR2220",
+      script:
+`# R1：骨干区域
+system-view
+sysname R1
+undo info-center enable
+
+interface LoopBack 0
+ ip address 1.1.1.1 32
+interface GigabitEthernet 0/0/0
+ ip address ${p.l1}.1 30
+ undo shutdown
+
+ospf 1 router-id 1.1.1.1
+ area 0
+  network ${p.l1}.0 0.0.0.3
+  network 1.1.1.1 0.0.0.0
+
+return
+save
+y`
+    }, {
+      name: "R2", model: "AR2220",
+      script:
+`# R2：ABR（area 0 + area 1），虚连接一端
+system-view
+sysname R2
+undo info-center enable
+
+interface LoopBack 0
+ ip address 2.2.2.2 32
+interface GigabitEthernet 0/0/0
+ ip address ${p.l1}.2 30
+ undo shutdown
+interface GigabitEthernet 0/0/1
+ ip address ${p.l2}.1 30
+ undo shutdown
+
+ospf 1 router-id 2.2.2.2
+ area 0
+  network ${p.l1}.0 0.0.0.3
+  network 2.2.2.2 0.0.0.0
+ area 1
+  network ${p.l2}.0 0.0.0.3
+  vlink-peer 4.4.4.4
+
+return
+save
+y`
+    }, {
+      name: "R3", model: "AR2220",
+      script:
+`# R3：area 1 内部路由器
+system-view
+sysname R3
+undo info-center enable
+
+interface LoopBack 0
+ ip address 3.3.3.3 32
+interface GigabitEthernet 0/0/0
+ ip address ${p.l2}.2 30
+ undo shutdown
+interface GigabitEthernet 0/0/1
+ ip address ${p.l3}.1 30
+ undo shutdown
+
+ospf 1 router-id 3.3.3.3
+ area 1
+  network ${p.l2}.0 0.0.0.3
+  network ${p.l3}.0 0.0.0.3
+  network 3.3.3.3 0.0.0.0
+
+return
+save
+y`
+    }, {
+      name: "R4", model: "AR2220",
+      script:
+`# R4：ABR（area 1 + area 2），虚连接另一端
+system-view
+sysname R4
+undo info-center enable
+
+interface LoopBack 0
+ ip address 4.4.4.4 32
+interface GigabitEthernet 0/0/0
+ ip address ${p.l3}.2 30
+ undo shutdown
+interface GigabitEthernet 0/0/1
+ ip address ${p.l4}.1 30
+ undo shutdown
+
+ospf 1 router-id 4.4.4.4
+ area 1
+  network ${p.l3}.0 0.0.0.3
+  network 4.4.4.4 0.0.0.0
+  vlink-peer 2.2.2.2
+ area 2
+  network ${p.l4}.0 0.0.0.3
+
+return
+save
+y`
+    }]
+  },
+  {
+    id: "nat-out",
+    name: "NAT 出口上网",
+    tag: "安全",
+    desc: "Easy-IP 让内网共享公网地址，同时发布内网服务",
+    params: [
+      { key: "inside", label: "内网网段", value: "192.168.1" },
+      { key: "pubIp", label: "出口公网 IP", value: "200.1.1.1" },
+      { key: "ispGw", label: "运营商网关", value: "200.1.1.2" },
+      { key: "srvIp", label: "内网服务器", value: "192.168.1.100" }
+    ],
+    tips: [
+      "<code>dhcp enable</code> 必须在建地址池之前",
+      "NAT 的 ACL 用基本 ACL（2000-2999），只写 source",
+      "<code>nat outbound</code> 配在出口接口，不需要写方向参数"
+    ],
+    build: p => [{
+      name: "R1", model: "AR2220",
+      script:
+`# 出口路由器：NAT + DHCP
+system-view
+sysname R1
+undo info-center enable
+
+# 全局开启 DHCP
+dhcp enable
+
+ip pool vlan10
+ gateway-list ${p.inside}.1
+ network ${p.inside}.0 mask 255.255.255.0
+ dns-list 114.114.114.114 8.8.8.8
+ excluded-ip-address ${p.inside}.1 ${p.inside}.10
+
+# NAT 匹配内网流量
+acl number 2000
+ rule 5 permit source ${p.inside}.0 0.0.0.255
+
+# 内网接口
+interface GigabitEthernet 0/0/0
+ ip address ${p.inside}.1 24
+ undo shutdown
+ dhcp select global
+
+# 出口接口：Easy-IP + 端口映射
+interface GigabitEthernet 0/0/1
+ ip address ${p.pubIp} 24
+ undo shutdown
+ nat outbound 2000
+ nat server protocol tcp global current-interface 8080 inside ${p.srvIp} 80
+
+# 默认路由指向运营商
+ip route-static 0.0.0.0 0.0.0.0 ${p.ispGw}
+
+return
+save
+y`
+    }, {
+      name: "ISP1", model: "AR2220",
+      script:
+`# 模拟运营商，提供外网可达性
+system-view
+sysname ISP1
+undo info-center enable
+
+interface GigabitEthernet 0/0/0
+ ip address ${p.ispGw} 24
+ undo shutdown
+interface LoopBack 0
+ ip address 8.8.8.8 32
+
+return
+save
+y`
+    }]
+  },
+  {
+    id: "vrrp",
+    name: "VRRP 双机热备",
+    tag: "高可用",
+    desc: "两台交换机做网关冗余，主设备故障自动切换",
+    params: [
+      { key: "vlan", label: "业务 VLAN", value: 10 },
+      { key: "net", label: "网段", value: "192.168.10" },
+      { key: "vip", label: "虚拟网关", value: "192.168.10.254" }
+    ],
+    tips: [
+      "VRRP 优先级不要写 255，那是 IP Owner 专用值",
+      "两台设备的 <code>vrid</code> 和 <code>virtual-ip</code> 必须完全一致",
+      "PC 的网关填虚拟 IP，不是任何一台设备的真实地址"
+    ],
+    build: p => [{
+      name: "SW1", model: "S5700",
+      script:
+`# SW1：VRRP 主设备
+system-view
+sysname SW1
+undo info-center enable
+
+vlan batch ${p.vlan}
+
+interface Vlanif ${p.vlan}
+ ip address ${p.net}.2 24
+ vrrp vrid ${p.vlan} virtual-ip ${p.vip}
+ vrrp vrid ${p.vlan} priority 120
+ vrrp vrid ${p.vlan} preempt-mode timer delay 20
+
+interface GigabitEthernet 0/0/1
+ port link-type access
+ port default vlan ${p.vlan}
+
+interface GigabitEthernet 0/0/24
+ port link-type trunk
+ port trunk allow-pass vlan ${p.vlan}
+
+return
+save
+y`
+    }, {
+      name: "SW2", model: "S5700",
+      script:
+`# SW2：VRRP 备设备
+system-view
+sysname SW2
+undo info-center enable
+
+vlan batch ${p.vlan}
+
+interface Vlanif ${p.vlan}
+ ip address ${p.net}.3 24
+ vrrp vrid ${p.vlan} virtual-ip ${p.vip}
+ vrrp vrid ${p.vlan} priority 100
+
+interface GigabitEthernet 0/0/1
+ port link-type access
+ port default vlan ${p.vlan}
+
+interface GigabitEthernet 0/0/24
+ port link-type trunk
+ port trunk allow-pass vlan ${p.vlan}
+
+return
+save
+y`
+    }]
+  },
+  {
+    id: "lacp-stp",
+    name: "链路聚合 + RSTP",
+    tag: "二层",
+    desc: "双链路捆绑增加带宽，RSTP 防环并指定根桥",
+    params: [
+      { key: "vlans", label: "放行 VLAN", value: "10 20" }
+    ],
+    tips: [
+      "两端 Eth-Trunk 模式必须一致，一端 LACP 一端 manual 起不来",
+      "成员口加入 Eth-Trunk 后原配置被覆盖，不用单独配",
+      "<code>stp root primary</code> 优先级自动变成 0，比手工配 4096 更省事"
+    ],
+    build: p => [{
+      name: "SW1", model: "S5700",
+      script:
+`# SW1：Eth-Trunk + 根桥
+system-view
+sysname SW1
+undo info-center enable
+
+vlan batch ${p.vlans}
+
+interface Eth-Trunk 1
+ mode lacp-static
+ trunkport GigabitEthernet 0/0/23
+ trunkport GigabitEthernet 0/0/24
+ port link-type trunk
+ port trunk allow-pass vlan all
+
+stp mode rstp
+stp root primary
+
+interface GigabitEthernet 0/0/1
+ port link-type access
+ port default vlan ${p.vlans.split(/\s+/)[0]}
+ stp edged-port enable
+
+return
+save
+y`
+    }, {
+      name: "SW2", model: "S5700",
+      script:
+`# SW2：Eth-Trunk + 备份根桥
+system-view
+sysname SW2
+undo info-center enable
+
+vlan batch ${p.vlans}
+
+interface Eth-Trunk 1
+ mode lacp-static
+ trunkport GigabitEthernet 0/0/23
+ trunkport GigabitEthernet 0/0/24
+ port link-type trunk
+ port trunk allow-pass vlan all
+
+stp mode rstp
+stp root secondary
+
+interface GigabitEthernet 0/0/1
+ port link-type access
+ port default vlan ${p.vlans.split(/\s+/)[0]}
+ stp edged-port enable
+
+return
+save
+y`
+    }]
+  },
+  {
+    id: "ipsec",
+    name: "IPsec VPN 站点互联",
+    tag: "进阶",
+    desc: "两个站点通过公网建立 IKEv2 加密隧道",
+    params: [
+      { key: "netA", label: "站点 A 内网", value: "192.168.1" },
+      { key: "netB", label: "站点 B 内网", value: "192.168.2" },
+      { key: "pubA", label: "A 侧公网 IP", value: "10.0.0.1" },
+      { key: "pubB", label: "B 侧公网 IP", value: "10.0.0.2" },
+      { key: "psk", label: "预共享密钥", value: "Huawei@123" }
+    ],
+    tips: [
+      "两端 ACL 必须互为镜像：A 的 source 就是 B 的 destination",
+      "proposal 名称可以不同，但加密/认证算法必须完全一致",
+      "IKEv1 与 IKEv2 不能互通，<code>ike peer</code> 后的 <code>v2</code> 两端要统一",
+      "<code>display ike sa</code> 出现 RD 标志表示第一阶段协商成功"
+    ],
+    build: p => [{
+      name: "R1", model: "AR2220",
+      script:
+`# 站点 A：IPsec 发起方
+system-view
+sysname R1
+undo info-center enable
+
+# 感兴趣流
+acl number 3000
+ rule 5 permit ip source ${p.netA}.0 0.0.0.255 destination ${p.netB}.0 0.0.0.255
+
+# IPsec 安全提议
+ipsec proposal PROP1
+ esp authentication-algorithm sha2-256
+ esp encryption-algorithm aes-128
+
+# IKE 提议
+ike proposal 1
+ authentication-method pre-share
+ encryption-algorithm aes-cbc-128
+ authentication-algorithm sha1
+ dh group2
+
+# IKE 对等体
+ike peer PEER1 v2
+ pre-shared-key cipher ${p.psk}
+ ike-proposal 1
+ remote-address ${p.pubB}
+
+# IPsec 策略
+ipsec policy POLICY1 10 isakmp
+ security acl 3000
+ ike-peer PEER1
+ proposal PROP1
+
+interface GigabitEthernet 0/0/0
+ ip address ${p.netA}.1 24
+ undo shutdown
+
+interface GigabitEthernet 0/0/1
+ ip address ${p.pubA} 30
+ undo shutdown
+ ipsec policy POLICY1
+
+ip route-static ${p.netB}.0 24 ${p.pubB}
+
+return
+save
+y`
+    }, {
+      name: "R2", model: "AR2220",
+      script:
+`# 站点 B：IPsec 响应方
+system-view
+sysname R2
+undo info-center enable
+
+acl number 3000
+ rule 5 permit ip source ${p.netB}.0 0.0.0.255 destination ${p.netA}.0 0.0.0.255
+
+ipsec proposal PROP1
+ esp authentication-algorithm sha2-256
+ esp encryption-algorithm aes-128
+
+ike proposal 1
+ authentication-method pre-share
+ encryption-algorithm aes-cbc-128
+ authentication-algorithm sha1
+ dh group2
+
+ike peer PEER1 v2
+ pre-shared-key cipher ${p.psk}
+ ike-proposal 1
+ remote-address ${p.pubA}
+
+ipsec policy POLICY1 10 isakmp
+ security acl 3000
+ ike-peer PEER1
+ proposal PROP1
+
+interface GigabitEthernet 0/0/0
+ ip address ${p.netB}.1 24
+ undo shutdown
+
+interface GigabitEthernet 0/0/1
+ ip address ${p.pubB} 30
+ undo shutdown
+ ipsec policy POLICY1
+
+ip route-static ${p.netA}.0 24 ${p.pubA}
+
+return
+save
+y`
+    }]
+  },
+  {
+    id: "fw-egress",
+    name: "防火墙出口（USG6000V）",
+    tag: "防火墙",
+    desc: "安全区域 + 安全策略 + 源 NAT，内网经防火墙访问外网",
+    params: [
+      { key: "inside", label: "内网网段", value: "192.168.1" },
+      { key: "pubIp", label: "出口公网 IP", value: "200.1.1.1" },
+      { key: "ispGw", label: "运营商网关", value: "200.1.1.2" },
+      { key: "srvIp", label: "内网服务器", value: "192.168.1.100" }
+    ],
+    tips: [
+      "USG6000V 的业务口是 <code>GE1/0/0</code>，不是 AR 那种 GE0/0/0",
+      "接口不加 <code>service-manage ping permit</code>，外部 ping 不通它",
+      "安全策略默认全拒绝，必须显式放行——这是与 AR 最大的区别",
+      "NAT 用 <code>nat-policy</code>，不是 AR 的 <code>nat outbound</code>"
+    ],
+    build: p => [{
+      name: "FW1", model: "USG6000V",
+      script:
+`# USG6000V 出口防火墙
+system-view
+sysname FW1
+
+# 接口地址与管理员访问
+interface GigabitEthernet 1/0/0
+ ip address ${p.inside}.1 24
+ service-manage ping permit
+ service-manage https permit
+interface GigabitEthernet 1/0/1
+ ip address ${p.pubIp} 24
+ service-manage ping permit
+
+# 安全区域
+firewall zone trust
+ add interface GigabitEthernet 1/0/0
+firewall zone untrust
+ add interface GigabitEthernet 1/0/1
+
+# 安全策略：内网到外网放行
+security-policy
+ rule name trust_to_untrust
+  source-zone trust
+  destination-zone untrust
+  source-address ${p.inside}.0 mask 255.255.255.0
+  action permit
+
+# 源 NAT（Easy-IP）
+nat-policy
+ rule name snat_out
+  source-zone trust
+  destination-zone untrust
+  source-address ${p.inside}.0 mask 255.255.255.0
+  action source-nat easy-ip
+
+# 内网服务器映射到公网 8080
+nat server protocol tcp global ${p.pubIp} 8080 inside ${p.srvIp} 80
+
+# 默认路由指向运营商
+ip route-static 0.0.0.0 0.0.0.0 ${p.ispGw}
+
+return
+save
+y`
+    }, {
+      name: "SW1", model: "S5700",
+      script:
+`# 内网接入交换机
+system-view
+sysname SW1
+undo info-center enable
+
+vlan batch 10
+
+interface GigabitEthernet 0/0/1
+ port link-type access
+ port default vlan 10
+
+interface GigabitEthernet 0/0/24
+ port link-type access
+ port default vlan 10
+
+return
+save
+y`
+    }, {
+      name: "ISP1", model: "AR2220",
+      script:
+`# 模拟运营商（无需改动）
+system-view
+sysname ISP1
+undo info-center enable
+
+interface GigabitEthernet 0/0/0
+ ip address ${p.ispGw} 24
+ undo shutdown
+
+interface LoopBack 0
+ ip address 8.8.8.8 32
+
+return
+save
+y`
+    }]
+  },
+  {
+    id: "fw-hrp",
+    name: "防火墙双机热备（HRP）",
+    tag: "防火墙",
+    desc: "两台 USG6000V 做 HRP 主备 + VRRP 网关冗余",
+    params: [
+      { key: "inside", label: "内网网段", value: "192.168.1" },
+      { key: "pubIp1", label: "FW1 公网 IP", value: "200.1.1.1" },
+      { key: "pubIp2", label: "FW2 公网 IP", value: "200.1.1.2" },
+      { key: "pubVip", label: "公网虚拟 IP", value: "200.1.1.254" },
+      { key: "ispGw", label: "运营商网关", value: "200.1.1.254" }
+    ],
+    tips: [
+      "VRRP 的 <code>active</code> / <code>standby</code> 是防火墙专有关键字，与交换机不同",
+      "<code>hrp interface ... remote</code> 两端要互为对端心跳地址",
+      "备机 HRP 会同步主机配置，不用重复配安全策略和 NAT",
+      "<code>display hrp state</code> 看角色，<code>display hrp configuration check</code> 查配置一致性"
+    ],
+    build: p => [{
+      name: "FW1", model: "USG6000V",
+      script:
+`# FW1：双机热备主设备
+system-view
+sysname FW1
+
+interface GigabitEthernet 1/0/0
+ ip address ${p.inside}.2 24
+ service-manage ping permit
+interface GigabitEthernet 1/0/1
+ ip address ${p.pubIp1} 24
+ service-manage ping permit
+interface GigabitEthernet 1/0/2
+ ip address 10.0.0.1 24
+
+firewall zone trust
+ add interface GigabitEthernet 1/0/0
+firewall zone untrust
+ add interface GigabitEthernet 1/0/1
+firewall zone dmz
+ add interface GigabitEthernet 1/0/2
+
+interface GigabitEthernet 1/0/0
+ vrrp vrid 1 virtual-ip ${p.inside}.1 active
+ vrrp vrid 1 priority 120
+interface GigabitEthernet 1/0/1
+ vrrp vrid 2 virtual-ip ${p.pubVip} active
+ vrrp vrid 2 priority 120
+
+hrp interface GigabitEthernet 1/0/2 remote 10.0.0.2
+hrp enable
+hrp track interface GigabitEthernet 1/0/0
+
+security-policy
+ rule name trust_to_untrust
+  source-zone trust
+  destination-zone untrust
+  action permit
+
+nat-policy
+ rule name snat_out
+  source-zone trust
+  destination-zone untrust
+  action source-nat easy-ip
+
+ip route-static 0.0.0.0 0.0.0.0 ${p.ispGw}
+
+return
+save
+y`
+    }, {
+      name: "FW2", model: "USG6000V",
+      script:
+`# FW2：双机热备备设备（HRP 会同步主机业务配置）
+system-view
+sysname FW2
+
+interface GigabitEthernet 1/0/0
+ ip address ${p.inside}.3 24
+ service-manage ping permit
+interface GigabitEthernet 1/0/1
+ ip address ${p.pubIp2} 24
+ service-manage ping permit
+interface GigabitEthernet 1/0/2
+ ip address 10.0.0.2 24
+
+firewall zone trust
+ add interface GigabitEthernet 1/0/0
+firewall zone untrust
+ add interface GigabitEthernet 1/0/1
+firewall zone dmz
+ add interface GigabitEthernet 1/0/2
+
+interface GigabitEthernet 1/0/0
+ vrrp vrid 1 virtual-ip ${p.inside}.1 standby
+ vrrp vrid 1 priority 100
+interface GigabitEthernet 1/0/1
+ vrrp vrid 2 virtual-ip ${p.pubVip} standby
+ vrrp vrid 2 priority 100
+
+hrp interface GigabitEthernet 1/0/2 remote 10.0.0.1
+hrp enable
+hrp standby-device
+
+return
+save
+y`
+    }, {
+      name: "SW1", model: "S5700",
+      script:
+`# 内网交换机
+system-view
+sysname SW1
+undo info-center enable
+
+vlan batch 10
+
+interface GigabitEthernet 0/0/1
+ port link-type access
+ port default vlan 10
+interface GigabitEthernet 0/0/23
+ port link-type access
+ port default vlan 10
+interface GigabitEthernet 0/0/24
+ port link-type access
+ port default vlan 10
+
+return
+save
+y`
+    }, {
+      name: "SW2", model: "S5700",
+      script:
+`# 外网交换机
+system-view
+sysname SW2
+undo info-center enable
+
+vlan batch 20
+
+interface GigabitEthernet 0/0/1
+ port link-type access
+ port default vlan 20
+interface GigabitEthernet 0/0/2
+ port link-type access
+ port default vlan 20
+interface GigabitEthernet 0/0/24
+ port link-type access
+ port default vlan 20
+
+return
+save
+y`
+    }, {
+      name: "ISP1", model: "AR2220",
+      script:
+`# 模拟运营商
+system-view
+sysname ISP1
+undo info-center enable
+
+interface GigabitEthernet 0/0/0
+ ip address ${p.ispGw} 24
+ undo shutdown
+interface LoopBack 0
+ ip address 8.8.8.8 32
+
+return
+save
+y`
+    }]
+  },
+  {
+    id: "usg5500",
+    name: "防火墙出口（USG5500）",
+    tag: "防火墙",
+    desc: "老一代防火墙：区域 + 包过滤 + NAT，命令体系与 NGFW 不同",
+    params: [
+      { key: "inside", label: "内网网段", value: "192.168.1" },
+      { key: "pubIp", label: "出口公网 IP", value: "200.1.1.1" },
+      { key: "ispGw", label: "运营商网关", value: "200.1.1.2" }
+    ],
+    tips: [
+      "USG5500 业务口是 <code>GE0/0/0</code> 起，与 USG6000V 的 GE1/0/0 不同",
+      "它用 <code>firewall packet-filter</code> 做包过滤，没有 <code>security-policy</code>",
+      "命令基于 VRP V300，个别版本差异请用 <code>?</code> 补全确认",
+      "NAT 同为 <code>nat-policy</code> 体系"
+    ],
+    build: p => [{
+      name: "FW1", model: "USG5500",
+      script:
+`# USG5500：区域 + 包过滤 + 源 NAT
+system-view
+sysname FW1
+
+interface GigabitEthernet 0/0/0
+ ip address ${p.inside}.1 24
+interface GigabitEthernet 0/0/1
+ ip address ${p.pubIp} 24
+
+firewall zone trust
+ add interface GigabitEthernet 0/0/0
+firewall zone untrust
+ add interface GigabitEthernet 0/0/1
+
+# 包过滤：放行内网出外网
+acl number 3000
+ rule 5 permit ip source ${p.inside}.0 0.0.0.255
+
+firewall packet-filter 3000 inbound
+
+# 源 NAT
+nat-policy
+ rule name snat_out
+  source-zone trust
+  destination-zone untrust
+  action source-nat easy-ip
+
+ip route-static 0.0.0.0 0.0.0.0 ${p.ispGw}
+
+return
+save
+y`
+    }, {
+      name: "SW1", model: "S5700",
+      script:
+`# 内网接入交换机
+system-view
+sysname SW1
+undo info-center enable
+
+vlan batch 10
+
+interface GigabitEthernet 0/0/1
+ port link-type access
+ port default vlan 10
+interface GigabitEthernet 0/0/24
+ port link-type access
+ port default vlan 10
+
+return
+save
+y`
+    }, {
+      name: "ISP1", model: "AR2220",
+      script:
+`# 模拟运营商
+system-view
+sysname ISP1
+undo info-center enable
+
+interface GigabitEthernet 0/0/0
+ ip address ${p.ispGw} 24
+ undo shutdown
+interface LoopBack 0
+ ip address 8.8.8.8 32
+
+return
+save
+y`
+    }]
+  },
+  {
+    id: "wlan",
+    name: "WLAN 无线组网（AC+AP）",
+    tag: "无线",
+    desc: "AC6605 旁挂，AP 免认证上线，下发 SSID 与业务 VLAN",
+    params: [
+      { key: "apNet", label: "AP 管理网段", value: "192.168.100" },
+      { key: "userNet", label: "业务网段", value: "192.168.101" },
+      { key: "ssid", label: "SSID 名称", value: "Employee-WiFi" },
+      { key: "psk", label: "Wi-Fi 密码", value: "Huawei@123" }
+    ],
+    tips: [
+      "AP 靠 DHCP 的 <code>option 43</code> 找到 AC，漏了这条 AP 永远不上线",
+      "<code>capwap source interface</code> 必须指定，否则 AC 不响应 CAPWAP 请求",
+      "AP 上联口要 <code>port trunk pvid vlan 100</code>，管理 VLAN 打 untagged",
+      "<code>display ap all</code> 看 AP 状态，<code>display vap ssid</code> 看业务下发"
+    ],
+    build: p => [{
+      name: "AC1", model: "AC6605",
+      script:
+`# AC6605：CAPWAP + SSID + VAP
+system-view
+sysname AC1
+undo info-center enable
+
+vlan batch 100 101
+
+dhcp enable
+
+# AP 管理地址池，option 43 指向 AC
+ip pool ap
+ network ${p.apNet}.0 mask 255.255.255.0
+ gateway-list ${p.apNet}.1
+ option 43 sub-option 2 ip-address ${p.apNet}.1
+
+# 业务地址池
+ip pool user
+ network ${p.userNet}.0 mask 255.255.255.0
+ gateway-list ${p.userNet}.1
+ dns-list 114.114.114.114
+
+interface Vlanif 100
+ ip address ${p.apNet}.1 24
+ dhcp select global
+interface Vlanif 101
+ ip address ${p.userNet}.1 24
+ dhcp select global
+
+interface GigabitEthernet 0/0/1
+ port link-type trunk
+ port trunk allow-pass vlan 100 101
+
+# CAPWAP 源接口
+capwap source interface Vlanif 100
+
+wlan
+ ap auth-mode no-auth
+
+ regulatory-domain-profile name cn
+  country-code cn
+
+ ssid-profile name emp
+  ssid ${p.ssid}
+
+ security-profile name wpa2
+  security wpa-wpa2 psk pass-phrase ${p.psk} aes
+
+ vap-profile name vap-emp
+  ssid-profile emp
+  security-profile wpa2
+  service-vlan vlan-id 101
+
+ ap-group name default
+  regulatory-domain-profile cn
+  vap-profile vap-emp wlan 1 radio all
+
+return
+save
+y`
+    }, {
+      name: "SW1", model: "S5700",
+      script:
+`# 接入交换机：AC 与 AP 之间的透传
+system-view
+sysname SW1
+undo info-center enable
+
+vlan batch 100 101
+
+interface GigabitEthernet 0/0/1
+ port link-type trunk
+ port trunk allow-pass vlan 100 101
+
+interface GigabitEthernet 0/0/2
+ port link-type trunk
+ port trunk pvid vlan 100
+ port trunk allow-pass vlan 100
+
+interface GigabitEthernet 0/0/3
+ port link-type trunk
+ port trunk pvid vlan 100
+ port trunk allow-pass vlan 100
+
+interface GigabitEthernet 0/0/4
+ port link-type access
+ port default vlan 101
+
+return
+save
+y`
+    }]
+  }
+];
+
+/* ============================================================
+   各场景的 eNSP 拓扑结构
+   devs : [名称, 型号, x, y, PC选项{ip,mask,gw}]
+   links: [设备A, A端口, 设备B, B端口]
+   tips : [x, y, 画布文字]
+   ============================================================ */
+const TOPO_MAP = {
+  "vlan-l3": p => ({
+    devs: [
+      ["SW1", "S5700", 340, 230],
+      ["PC1", "PC", 160, 90, { ip: p.net + "." + p.vlanA + ".10", mask: "255.255.255.0", gw: p.net + "." + p.vlanA + ".1" }],
+      ["PC2", "PC", 520, 90, { ip: p.net + "." + p.vlanB + ".10", mask: "255.255.255.0", gw: p.net + "." + p.vlanB + ".1" }]
+    ],
+    links: [
+      ["SW1", "GE0/0/1", "PC1", "E0/0/1"],
+      ["SW1", "GE0/0/2", "PC2", "E0/0/1"]
+    ],
+    tips: [[230, 310, "Vlanif" + p.vlanA + " " + p.net + "." + p.vlanA + ".1 / Vlanif" + p.vlanB + " " + p.net + "." + p.vlanB + ".1"]]
+  }),
+
+  "single-arm": p => ({
+    devs: [
+      ["R1", "AR2220", 150, 230],
+      ["SW1", "S5700", 370, 230],
+      ["PC1", "PC", 560, 110, { ip: p.net + "." + p.vlanA + ".10", mask: "255.255.255.0", gw: p.net + "." + p.vlanA + ".1" }],
+      ["PC2", "PC", 560, 350, { ip: p.net + "." + p.vlanB + ".10", mask: "255.255.255.0", gw: p.net + "." + p.vlanB + ".1" }]
+    ],
+    links: [
+      ["R1", "GE0/0/0", "SW1", "GE0/0/24"],
+      ["SW1", "GE0/0/1", "PC1", "E0/0/1"],
+      ["SW1", "GE0/0/2", "PC2", "E0/0/1"]
+    ],
+    tips: [[60, 330, "GE0/0/0." + p.vlanA + " / ." + p.vlanB]]
+  }),
+
+  "static-route": p => ({
+    devs: [
+      ["R1", "AR2220", 210, 200],
+      ["R2", "AR2220", 470, 200],
+      ["PC1", "PC", 80, 350, { ip: p.netA + ".10", mask: "255.255.255.0", gw: p.netA + ".1" }],
+      ["PC2", "PC", 620, 350, { ip: p.netB + ".10", mask: "255.255.255.0", gw: p.netB + ".1" }]
+    ],
+    links: [
+      ["R1", "GE0/0/0", "R2", "GE0/0/0"],
+      ["R1", "GE0/0/1", "PC1", "E0/0/1"],
+      ["R2", "GE0/0/1", "PC2", "E0/0/1"]
+    ],
+    tips: [[250, 250, "互联 " + p.link + ".0/30"]]
+  }),
+
+  "ospf-single": () => ({
+    devs: [
+      ["R1", "AR2220", 150, 200],
+      ["R2", "AR2220", 350, 200],
+      ["R3", "AR2220", 550, 200]
+    ],
+    links: [
+      ["R1", "GE0/0/0", "R2", "GE0/0/0"],
+      ["R2", "GE0/0/1", "R3", "GE0/0/0"]
+    ],
+    tips: [[100, 270, "area 0 全网"], [300, 270, "area 0"]]
+  }),
+
+  "ospf-multi": () => ({
+    devs: [
+      ["R1", "AR2220", 140, 110],
+      ["R2", "AR2220", 340, 110],
+      ["R3", "AR2220", 340, 330],
+      ["R4", "AR2220", 560, 330]
+    ],
+    links: [
+      ["R1", "GE0/0/0", "R2", "GE0/0/0"],
+      ["R2", "GE0/0/1", "R3", "GE0/0/0"],
+      ["R3", "GE0/0/1", "R4", "GE0/0/0"]
+    ],
+    tips: [[90, 180, "area 0"], [290, 180, "ABR 0+1"], [290, 400, "area 1"], [510, 400, "ABR 1+2"]]
+  }),
+
+  "nat-out": p => ({
+    devs: [
+      ["R1", "AR2220", 380, 200],
+      ["SW1", "S5700", 180, 200],
+      ["PC1", "PC", 80, 350, { ip: p.inside + ".10", mask: "255.255.255.0", gw: p.inside + ".1" }],
+      ["ISP1", "AR2220", 600, 200]
+    ],
+    links: [
+      ["SW1", "GE0/0/24", "R1", "GE0/0/0"],
+      ["SW1", "GE0/0/1", "PC1", "E0/0/1"],
+      ["R1", "GE0/0/1", "ISP1", "GE0/0/0"]
+    ],
+    tips: [[530, 250, "ISP " + p.ispGw], [60, 260, "内网 " + p.inside + ".0/24"]]
+  }),
+
+  "vrrp": p => ({
+    devs: [
+      ["SW1", "S5700", 240, 230],
+      ["SW2", "S5700", 500, 230],
+      ["PC1", "PC", 240, 80, { ip: p.net + ".10", mask: "255.255.255.0", gw: p.vip }],
+      ["PC2", "PC", 500, 80, { ip: p.net + ".11", mask: "255.255.255.0", gw: p.vip }]
+    ],
+    links: [
+      ["SW1", "GE0/0/1", "PC1", "E0/0/1"],
+      ["SW2", "GE0/0/1", "PC2", "E0/0/1"],
+      ["SW1", "GE0/0/24", "SW2", "GE0/0/24"]
+    ],
+    tips: [[190, 320, "Master " + p.net + ".2 / VIP " + p.vip], [450, 320, "Backup " + p.net + ".3"]]
+  }),
+
+  "lacp-stp": p => ({
+    devs: [
+      ["SW1", "S5700", 240, 210],
+      ["SW2", "S5700", 520, 210],
+      ["PC1", "PC", 240, 380, { gw: "" }],
+      ["PC2", "PC", 520, 380, { gw: "" }]
+    ],
+    links: [
+      ["SW1", "GE0/0/23", "SW2", "GE0/0/23"],
+      ["SW1", "GE0/0/24", "SW2", "GE0/0/24"],
+      ["SW1", "GE0/0/1", "PC1", "E0/0/1"],
+      ["SW2", "GE0/0/1", "PC2", "E0/0/1"]
+    ],
+    tips: [[300, 280, "Eth-Trunk 1 双链路"], [180, 450, "VLAN " + p.vlans]]
+  }),
+
+  "ipsec": p => ({
+    devs: [
+      ["R1", "AR2220", 210, 200],
+      ["R2", "AR2220", 500, 200],
+      ["PC1", "PC", 80, 350, { ip: p.netA + ".10", mask: "255.255.255.0", gw: p.netA + ".1" }],
+      ["PC2", "PC", 640, 350, { ip: p.netB + ".10", mask: "255.255.255.0", gw: p.netB + ".1" }]
+    ],
+    links: [
+      ["R1", "GE0/0/1", "R2", "GE0/0/1"],
+      ["R1", "GE0/0/0", "PC1", "E0/0/1"],
+      ["R2", "GE0/0/0", "PC2", "E0/0/1"]
+    ],
+    tips: [[240, 250, "公网 " + p.pubA + " <-> " + p.pubB]]
+  }),
+
+  "fw-egress": p => ({
+    devs: [
+      ["FW1", "USG6000V", 400, 200],
+      ["SW1", "S5700", 200, 200],
+      ["PC1", "PC", 90, 350, { ip: p.inside + ".10", mask: "255.255.255.0", gw: p.inside + ".1" }],
+      ["ISP1", "AR2220", 610, 200]
+    ],
+    links: [
+      ["SW1", "GE0/0/24", "FW1", "GE1/0/0"],
+      ["SW1", "GE0/0/1", "PC1", "E0/0/1"],
+      ["FW1", "GE1/0/1", "ISP1", "GE0/0/0"]
+    ],
+    tips: [[330, 270, "GE1/0/0 trust"], [540, 270, "GE1/0/1 untrust " + p.pubIp]]
+  }),
+
+  "fw-hrp": p => ({
+    devs: [
+      ["SW1", "S5700", 60, 270],
+      ["FW1", "USG6000V", 270, 130],
+      ["FW2", "USG6000V", 270, 410],
+      ["SW2", "S5700", 500, 270],
+      ["ISP1", "AR2220", 690, 270]
+    ],
+    links: [
+      ["FW1", "GE1/0/0", "SW1", "GE0/0/24"],
+      ["FW2", "GE1/0/0", "SW1", "GE0/0/23"],
+      ["FW1", "GE1/0/1", "SW2", "GE0/0/1"],
+      ["FW2", "GE1/0/1", "SW2", "GE0/0/2"],
+      ["FW1", "GE1/0/2", "FW2", "GE1/0/2"],
+      ["SW2", "GE0/0/24", "ISP1", "GE0/0/0"]
+    ],
+    tips: [[300, 265, "心跳 10.0.0.0/24"], [20, 350, "trust"], [480, 350, "untrust"]]
+  }),
+
+  "usg5500": p => ({
+    devs: [
+      ["FW1", "USG5500", 400, 200],
+      ["SW1", "S5700", 200, 200],
+      ["PC1", "PC", 90, 350, { ip: p.inside + ".10", mask: "255.255.255.0", gw: p.inside + ".1" }],
+      ["ISP1", "AR2220", 610, 200]
+    ],
+    links: [
+      ["SW1", "GE0/0/24", "FW1", "GE0/0/0"],
+      ["SW1", "GE0/0/1", "PC1", "E0/0/1"],
+      ["FW1", "GE0/0/1", "ISP1", "GE0/0/0"]
+    ],
+    tips: [[330, 270, "GE0/0/0 trust"], [540, 270, "GE0/0/1 untrust " + p.pubIp]]
+  }),
+
+  "wlan": p => ({
+    devs: [
+      ["AC1", "AC6605", 180, 230],
+      ["SW1", "S5700", 420, 230],
+      ["AP1", "AP4030", 630, 110],
+      ["AP2", "AP4030", 630, 350],
+      ["PC1", "PC", 420, 400, { gw: "" }]
+    ],
+    links: [
+      ["AC1", "GE0/0/1", "SW1", "GE0/0/1"],
+      ["SW1", "GE0/0/2", "AP1", "GE0/0/0"],
+      ["SW1", "GE0/0/3", "AP2", "GE0/0/0"],
+      ["SW1", "GE0/0/4", "PC1", "E0/0/1"]
+    ],
+    tips: [[100, 310, "CAPWAP 源 Vlanif100"], [600, 250, "AP 免认证上线"], [360, 460, "SSID " + p.ssid]]
+  })
+};
+
+/* ============================================================
+   eNSP 拓扑文件（.topo）生成
+   格式依据本机 eNSP 原生保存的 .topo 样本反推
+   ============================================================ */
+
+const DEVICE_PROFILE = {
+  AR2220:   { first: 0, count: 3,  boot: 0, com: true,  slot: "simple" },
+  AR201:    { first: 0, count: 2,  boot: 0, com: true,  slot: "simple" },
+  AR3260:   { first: 0, count: 3,  boot: 0, com: true,  slot: "simple" },
+  S5700:    { first: 1, count: 24, boot: 1, com: true,  slot: "simple" },
+  S3700:    { first: 1, count: 24, boot: 1, com: true,  slot: "simple" },
+  AC6605:   { first: 1, count: 24, boot: 0, com: true,  slot: "simple" },
+  USG6000V: { first: 0, count: 8,  boot: 0, com: true,  slot: "fw" },
+  USG5500:  { first: 0, count: 3,  boot: 0, com: true,  slot: "simple" },
+  AP4030:   { first: 0, count: 2,  boot: 0, com: false, slot: "simple" },
+  PC:       { first: 0, count: 1,  boot: 1, com: false, slot: "simple" },
+  Server:   { first: 0, count: 1,  boot: 0, com: false, slot: "simple" },
+  Client:   { first: 0, count: 1,  boot: 1, com: false, slot: "simple" },
+  STA:      { first: 0, count: 1,  boot: 1, com: false, slot: "simple" },
+  Hub:      { first: 1, count: 4,  boot: 1, com: false, slot: "hub" }
+};
+
+function topoUuid() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID().toUpperCase();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+  }).toUpperCase();
+}
+
+// 端口名 -> eNSP 内部的 0 基索引
+function portIndex(model, port) {
+  const prof = DEVICE_PROFILE[model] || DEVICE_PROFILE.PC;
+  if (prof.count === 1) return 0;
+  if (model === "USG6000V") {
+    const m = String(port).match(/(\d+)\/(\d+)\/(\d+)/);
+    if (!m) return 1;
+    return (+m[1] === 0) ? 0 : (+m[3] + 1);
+  }
+  const m = String(port).match(/(\d+)$/);
+  const n = m ? +m[1] : prof.first;
+  return Math.max(0, Math.min(prof.count - 1, n - prof.first));
+}
+
+function xmlEsc(s) {
+  return String(s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function pcSettings(opt, seq) {
+  const ip = opt.ip || "0.0.0.0";
+  const mask = opt.mask || "0.0.0.0";
+  const gw = opt.gw || "0.0.0.0";
+  const dhcp = opt.ip ? 0 : 1;
+  const mac = "54-89-98-00-00-" + String(seq).padStart(2, "0");
+  return " -simpc_ip " + ip + "  -simpc_mask " + mask + "  -simpc_gateway " + gw +
+    "  -simpc_mac " + mac + "  -simpc_mc_dstip 0.0.0.0  -simpc_mc_dstmac 00-00-00-00-00-00" +
+    "  -simpc_dns1 0.0.0.0  -simpc_dns2 0.0.0.0  -simpc_ipv6 ::  -simpc_prefix 128" +
+    "  -simpc_gatewayv6 ::  -simpc_dhcp_state " + dhcp +
+    "  -simpc_dhcpv6_state 0  -simpc_dns_auto_state 1 ";
+}
+
+function getTopo(scenarioId) {
+  const t = TOPO_MAP[scenarioId];
+  if (!t) return null;
+  return typeof t === "function" ? t(getParams(currentScenario())) : t;
+}
+
+function generateTopo(scenarioId) {
+  return generateTopoData(getTopo(scenarioId));
+}
+
+function generateTopoData(t) {
+  if (!t) return null;
+
+  const ids = {};
+  const devices = t.devs.map(d => {
+    const name = d[0], model = d[1], x = d[2], y = d[3], opt = d[4] || {};
+    ids[name] = topoUuid();
+    return { name, model, x, y, opt };
+  });
+
+  let comPort = 2000;
+  let pcSeq = 1;
+
+  const devXml = devices.map(d => {
+    const prof = DEVICE_PROFILE[d.model] || DEVICE_PROFILE.PC;
+    const cp = prof.com ? comPort++ : 0;
+    // PC / Client / STA 都是 simpc 终端，启动参数格式一致
+    const isSimPc = d.model === "PC" || d.model === "Client" || d.model === "STA";
+    const settings = isSimPc ? pcSettings(d.opt, pcSeq++) : "";
+
+    let slotXml;
+    if (prof.slot === "fw") {
+      const rows = ['            <slot id="1">'];
+      rows.push('                <interface category="Ethernet" type="GE" slotIndex="0" cardIndex="0" interfaceIndex="0" />');
+      for (let i = 0; i < 7; i++) {
+        rows.push('                <interface category="Ethernet" type="GE" slotIndex="1" cardIndex="0" interfaceIndex="' + i + '" />');
+      }
+      rows.push('            </slot>');
+      slotXml = rows.join("\n");
+    } else if (prof.slot === "hub") {
+      slotXml = '            <slot number="slot17" isMainBoard="1">\n' +
+        '                <interface sztype="Ethernet" interfacename="E" count="' + prof.count + '" />\n' +
+        '            </slot>';
+    } else {
+      slotXml = '            <slot number="slot17" isMainBoard="1">\n' +
+        '                <interface sztype="Ethernet" interfacename="GE" count="' + prof.count + '" />\n' +
+        '            </slot>';
+    }
+
+    return '        <dev id="' + ids[d.name] + '" name="' + xmlEsc(d.name) +
+      '" model="' + d.model + '" settings="' + xmlEsc(settings) +
+      '" com_port="' + cp + '" bootmode="' + prof.boot +
+      '" cx="' + d.x.toFixed(6) + '" cy="' + d.y.toFixed(6) +
+      '" edit_left="' + Math.round(d.x - 27) + '" edit_top="' + Math.round(d.y + 54) + '">\n' +
+      slotXml + '\n        </dev>';
+  });
+
+  const linkXml = t.links.map(l => {
+    const a = devices.find(d => d.name === l[0]);
+    const b = devices.find(d => d.name === l[2]);
+    if (!a || !b) return "";
+    const si = portIndex(a.model, l[1]);
+    const ti = portIndex(b.model, l[3]);
+    const adx = b.x > a.x ? 26 : -26;
+    const bdx = a.x > b.x ? 26 : -26;
+    return '        <line srcDeviceID="' + ids[a.name] + '" destDeviceID="' + ids[b.name] + '">\n' +
+      '            <interfacePair lineName="Copper" srcIndex="' + si +
+      '" srcBoundRectIsMoved="0" srcBoundRect_X="' + (a.x + adx).toFixed(6) +
+      '" srcBoundRect_Y="' + a.y.toFixed(6) + '" srcOffset_X="0.000000" srcOffset_Y="0.000000"' +
+      ' tarIndex="' + ti + '" tarBoundRectIsMoved="0" tarBoundRect_X="' + (b.x + bdx).toFixed(6) +
+      '" tarBoundRect_Y="' + b.y.toFixed(6) + '" tarOffset_X="0.000000" tarOffset_Y="0.000000" />\n' +
+      '        </line>';
+  }).filter(Boolean);
+
+  const tipsXml = (t.tips || []).map(tp => {
+    const x = tp[0], y = tp[1], content = tp[2];
+    const w = Math.max(96, Math.round(String(content).length * 7.6));
+    return '        <txttip left="' + x + '" top="' + y + '" right="' + (x + w) +
+      '" bottom="' + (y + 18) + '" content="' + xmlEsc(content) +
+      '" fontname="Consolas" fontstyle="0" editsize="100" txtcolor="-16777216" txtbkcolor="-1" charset="1" />';
+  });
+
+  return '<?xml version="1.0" encoding="UNICODE" ?>\n' +
+    '<topo>\n' +
+    '    <devices>\n' + devXml.join("\n") + '\n    </devices>\n' +
+    '    <lines>\n' + linkXml.join("\n") + '\n    </lines>\n' +
+    '    <shapes />\n' +
+    (tipsXml.length
+      ? '    <txttips>\n' + tipsXml.join("\n") + '\n    </txttips>\n'
+      : '    <txttips />\n') +
+    '</topo>\n';
+}
+
+/* ============================================================
+   拓扑预览图
+   ============================================================ */
+function deviceColor(model) {
+  if (/^AR/.test(model)) return "#2563eb";
+  if (/^S\d/.test(model)) return "#059669";
+  if (/^USG/.test(model)) return "#d97706";
+  if (/^AC/.test(model)) return "#7c3aed";
+  if (/^AP/.test(model)) return "#c026d3";
+  if (model === "Server") return "#0d9488";
+  if (model === "Client" || model === "STA") return "#0891b2";
+  if (model === "Hub") return "#a16207";
+  return "#64748b";
+}
+
+function buildTopoSvg() {
+  const t = getTopo(state.scenarioId);
+  if (!t) return '<div style="padding:20px;text-align:center">当前场景没有拓扑数据</div>';
+
+  const devs = t.devs;
+  const xs = devs.map(d => d[2]);
+  const ys = devs.map(d => d[3]);
+  const padX = 80, padY = 60;
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const w = (maxX - minX) + padX * 2;
+  const h = (maxY - minY) + padY * 2;
+  const ox = -minX + padX;
+  const oy = -minY + padY;
+
+  const find = n => devs.find(d => d[0] === n);
+  const lines = t.links.map(l => {
+    const a = find(l[0]), b = find(l[2]);
+    if (!a || !b) return "";
+    const ax = a[2] + ox, ay = a[3] + oy, bx = b[2] + ox, by = b[3] + oy;
+    const dx = bx - ax, dy = by - ay;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist, uy = dy / dist;
+    const nx = -uy, ny = ux;
+    const flip = dist < 150 ? -1 : 1;
+    // 与编辑器画布同一套：从 62×34 框边缘沿射线外移，再沿法线偏移
+    const place = (px, py, vx, vy, sign, text) => {
+      const tEdge = Math.min(
+        Math.abs(vx) < 1e-6 ? 1e6 : 31 / Math.abs(vx),
+        Math.abs(vy) < 1e-6 ? 1e6 : 17 / Math.abs(vy)
+      ) + 10;
+      const vOff = 9 * sign;
+      const lx = px + vx * tEdge + nx * vOff;
+      const ly = py + vy * tEdge + ny * vOff + 3;
+      const anchor = vx > 0.06 ? "start" : (vx < -0.06 ? "end" : "middle");
+      return '<text x="' + lx + '" y="' + ly + '" text-anchor="' + anchor +
+        '" font-size="8.5" fill="currentColor" opacity="0.62"' +
+        ' font-family="ui-monospace,Consolas,monospace">' + xmlEsc(text) + '</text>';
+    };
+    return '<line x1="' + ax + '" y1="' + ay + '" x2="' + bx + '" y2="' + by +
+        '" stroke="currentColor" stroke-width="1.5" opacity="0.38" />' +
+      place(ax, ay, ux, uy, flip, l[1]) +
+      place(bx, by, -ux, -uy, -flip, l[3]);
+  }).join("");
+
+  const nodes = devs.map(d => {
+    const name = d[0], model = d[1];
+    const cx = d[2] + ox, cy = d[3] + oy;
+    const c = deviceColor(model);
+    return '<g>' +
+      '<rect x="' + (cx - 31) + '" y="' + (cy - 17) + '" width="62" height="34" rx="8" ' +
+        'fill="' + c + '" opacity="0.16" stroke="' + c + '" stroke-width="1.6" />' +
+      '<text x="' + cx + '" y="' + (cy + 4) + '" text-anchor="middle" font-size="11.5" ' +
+        'font-weight="650" fill="' + c + '" font-family="ui-monospace,Consolas,monospace">' + xmlEsc(name) + '</text>' +
+      '<text x="' + cx + '" y="' + (cy + 30) + '" text-anchor="middle" font-size="9" ' +
+        'fill="currentColor" opacity="0.55">' + xmlEsc(model) + '</text>' +
+    '</g>';
+  }).join("");
+
+  const legend = [
+    ["路由器 AR", "#2563eb"], ["交换机 S5700", "#059669"], ["防火墙 USG", "#d97706"],
+    ["无线 AC", "#7c3aed"], ["AP", "#c026d3"]
+  ].filter(x => devs.some(d => deviceColor(d[1]) === x[1]))
+   .map(x => '<span><i style="background:' + x[1] + '"></i>' + x[0] + '</span>').join("");
+
+  return '<div class="topo-view">' +
+    '<svg viewBox="0 0 ' + w + ' ' + h + '" xmlns="http://www.w3.org/2000/svg">' +
+      lines + nodes +
+    '</svg>' +
+    '<div class="topo-legend">' + legend +
+      '<span style="margin-left:auto">' + devs.length + ' 台设备 · ' + t.links.length + ' 条链路</span>' +
+    '</div>' +
+  '</div>';
+}
+
+/* ============================================================
+   状态
+   ============================================================ */
+const STORAGE_KEY = "ensp-agent-state-v1";
+
+const state = {
+  scenarioId: SCENARIOS[0].id,
+  params: {},
+  tab: 0,
+  theme: "light",
+  comments: false
+};
+
+function currentScenario() {
+  return SCENARIOS.find(s => s.id === state.scenarioId) || SCENARIOS[0];
+}
+
+function getParams(sc) {
+  if (!state.params[sc.id]) {
+    const o = {};
+    sc.params.forEach(p => { o[p.key] = p.value; });
+    state.params[sc.id] = o;
+  }
+  return state.params[sc.id];
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      scenarioId: state.scenarioId,
+      params: state.params,
+      theme: state.theme,
+      comments: state.comments
+    }));
+  } catch (e) { /* 隐私模式忽略 */ }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d.scenarioId && SCENARIOS.some(s => s.id === d.scenarioId)) state.scenarioId = d.scenarioId;
+    if (d.params && typeof d.params === "object") state.params = d.params;
+    if (d.theme) state.theme = d.theme;
+    if (typeof d.comments === "boolean") state.comments = d.comments;
+  } catch (e) { /* 忽略损坏数据 */ }
+}
+
+/* ============================================================
+   生成
+   ============================================================ */
+function buildDevices() {
+  const sc = currentScenario();
+  const p = getParams(sc);
+  try {
+    return sc.build(p) || [];
+  } catch (err) {
+    return [{ name: "ERROR", model: "", script: "# 参数不合法：" + err.message }];
+  }
+}
+
+function stripComments(code) {
+  return code
+    .split("\n")
+    .filter(line => !line.trim().startsWith("#"))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function finalScript(dev) {
+  const raw = state.comments ? dev.script : stripComments(dev.script);
+  return raw + "\n";
+}
+
+/* ============================================================
+   高亮
+   ============================================================ */
+function esc(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function highlight(code) {
+  return code.split("\n").map(line => {
+    if (!line.trim()) return "";
+    const m = line.match(/^(\s*)(\S+)([\s\S]*)$/);
+    if (!m) return esc(line);
+    const indent = m[1];
+    const cmd = m[2];
+    let rest = esc(m[3]);
+    rest = rest
+      .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, x => '<span class="t-ip">' + x + '</span>')
+      .replace(/\b(GigabitEthernet|Eth-Trunk|Vlanif|Tunnel|LoopBack)\b/g, x => '<span class="t-if">' + x + '</span>');
+    if (cmd.startsWith("#")) {
+      return '<span class="t-cmt">' + esc(line) + '</span>';
+    }
+    return indent + '<span class="t-cmd">' + esc(cmd) + '</span>' + rest;
+  }).join("\n");
+}
+
+/* ============================================================
+   渲染：场景列表
+   ============================================================ */
+const elScenarioList = document.getElementById("scenarioList");
+const elParamForm = document.getElementById("paramForm");
+const elTabs = document.getElementById("tabs");
+const elCodeWrap = document.getElementById("codeWrap");
+const elWsName = document.getElementById("wsName");
+const elWsDesc = document.getElementById("wsDesc");
+const elTips = document.getElementById("tipsList");
+const elToast = document.getElementById("toast");
+
+function renderScenarioList() {
+  elScenarioList.innerHTML = "";
+  SCENARIOS.forEach((sc, i) => {
+    const btn = document.createElement("button");
+    btn.className = "sc-item" + (sc.id === state.scenarioId ? " active" : "");
+    btn.title = sc.name + " — " + sc.desc;
+    btn.innerHTML =
+      '<span class="sc-idx">' + (i + 1) + '</span>' +
+      '<span class="sc-body">' +
+        '<span class="sc-name">' + sc.name + '</span>' +
+        '<span class="sc-desc">' + sc.desc + '</span>' +
+      '</span>' +
+      '<span class="sc-tag">' + sc.tag + '</span>';
+    btn.addEventListener("click", () => {
+      if (state.scenarioId === sc.id) return;
+      state.scenarioId = sc.id;
+      state.tab = 0;
+      renderAll();
+      saveState();
+    });
+    elScenarioList.appendChild(btn);
+  });
+}
+
+/* ============================================================
+   渲染：参数
+   ============================================================ */
+function renderParams() {
+  const sc = currentScenario();
+  const vals = getParams(sc);
+  elParamForm.innerHTML = "";
+  sc.params.forEach(p => {
+    const wrap = document.createElement("div");
+    wrap.className = "field";
+    const id = "p_" + sc.id + "_" + p.key;
+    wrap.innerHTML =
+      '<label for="' + id + '">' + p.label + '</label>' +
+      '<input id="' + id + '" type="' + (p.type === "number" ? "number" : "text") + '" ' +
+        'value="' + String(vals[p.key]).replace(/"/g, "&quot;") + '">';
+    const input = wrap.querySelector("input");
+    input.addEventListener("input", () => {
+      let v = input.value;
+      if (p.type === "number") {
+        v = v === "" ? "" : String(parseInt(v, 10) || 0);
+      }
+      vals[p.key] = v;
+      renderScripts();
+      saveState();
+    });
+    elParamForm.appendChild(wrap);
+  });
+
+  const reset = document.createElement("button");
+  reset.className = "btn reset";
+  reset.textContent = "恢复默认";
+  reset.title = "把当前场景的参数还原为默认值";
+  reset.addEventListener("click", () => {
+    const o = {};
+    sc.params.forEach(x => { o[x.key] = x.value; });
+    state.params[sc.id] = o;
+    renderParams();
+    renderScripts();
+    saveState();
+    toast("参数已恢复默认");
+  });
+  elParamForm.appendChild(reset);
+}
+
+/* ============================================================
+   渲染：tabs + 脚本
+   ============================================================ */
+function renderTabs(devices) {
+  elTabs.innerHTML = "";
+
+  const tv = document.createElement("button");
+  tv.className = "tab" + (state.tab === -2 ? " active" : "");
+  tv.textContent = "拓扑图";
+  tv.addEventListener("click", () => {
+    state.tab = -2;
+    renderTabs(devices);
+    renderScripts();
+  });
+  elTabs.appendChild(tv);
+
+  devices.forEach((d, i) => {
+    const b = document.createElement("button");
+    b.className = "tab" + (state.tab === i ? " active" : "");
+    b.innerHTML = d.name + (d.model ? '<span class="model">' + d.model + '</span>' : "");
+    b.addEventListener("click", () => {
+      state.tab = i;
+      renderTabs(devices);
+      renderScripts();
+    });
+    elTabs.appendChild(b);
+  });
+  const all = document.createElement("button");
+  all.className = "tab" + (state.tab === -1 ? " active" : "");
+  all.textContent = "全部设备";
+  all.addEventListener("click", () => {
+    state.tab = -1;
+    renderTabs(devices);
+    renderScripts();
+  });
+  elTabs.appendChild(all);
+}
+
+function renderScripts() {
+  const devices = buildDevices();
+  if (state.tab >= devices.length) state.tab = 0;
+  renderTabs(devices);
+
+  if (state.tab === -2) {
+    elCodeWrap.innerHTML = buildTopoSvg();
+    return;
+  }
+
+  const showAll = state.tab === -1;
+  const list = showAll ? devices : [devices[state.tab]].filter(Boolean);
+
+  elCodeWrap.innerHTML = "";
+  list.forEach(dev => {
+    const script = finalScript(dev);
+    const lines = script.trim().split("\n").length;
+    const card = document.createElement("div");
+    card.className = "dev-card";
+    card.innerHTML =
+      '<div class="dev-head">' +
+        '<div class="dev-name">' +
+          '<span>' + dev.name + '</span>' +
+          (dev.model ? '<span class="badge">' + dev.model + '</span>' : '') +
+          '<span class="dev-meta">' + lines + ' 行</span>' +
+        '</div>' +
+        '<button class="dev-copy">复制</button>' +
+      '</div>' +
+      '<pre><code>' + highlight(script.trimEnd()) + '</code></pre>';
+    card.querySelector(".dev-copy").addEventListener("click", e => {
+      copyText(script, e.currentTarget);
+    });
+    elCodeWrap.appendChild(card);
+  });
+}
+
+function renderMeta() {
+  const sc = currentScenario();
+  elWsName.textContent = sc.name;
+  elWsDesc.textContent = sc.desc;
+  elTips.innerHTML = sc.tips.map(t => "<li>" + t + "</li>").join("");
+}
+
+function renderAll() {
+  renderScenarioList();
+  renderParams();
+  renderMeta();
+  renderScripts();
+}
+
+/* ============================================================
+   交互
+   ============================================================ */
+let toastTimer = null;
+function toast(msg) {
+  elToast.textContent = msg;
+  elToast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => elToast.classList.remove("show"), 1600);
+}
+
+function copyText(text, btn) {
+  const done = () => {
+    if (btn) {
+      const old = btn.textContent;
+      btn.textContent = "已复制";
+      btn.classList.add("done");
+      setTimeout(() => { btn.textContent = old; btn.classList.remove("done"); }, 1200);
+    } else {
+      toast("已复制到剪贴板");
+    }
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+
+function fallbackCopy(text, cb) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); cb(); } catch (e) { toast("复制失败，请手动选择"); }
+  document.body.removeChild(ta);
+}
+
+function download(filename, text) {
+  const blob = new Blob([text.replace(/\n/g, "\r\n")], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+document.getElementById("copyAllBtn").addEventListener("click", () => {
+  if (state.tab === -2) { toast("拓扑图模式下请先选择具体设备"); return; }
+  const devices = buildDevices();
+  const showAll = state.tab === -1;
+  const list = showAll ? devices : [devices[state.tab]].filter(Boolean);
+  const text = list.map(d =>
+    (list.length > 1 ? "===== " + d.name + " =====\n" : "") + finalScript(d)
+  ).join("\n");
+  copyText(text, null);
+});
+
+document.getElementById("dlAllBtn").addEventListener("click", () => {
+  if (state.tab === -2) { toast("拓扑图模式下请先选择具体设备"); return; }
+  const devices = buildDevices();
+  if (!devices.length) return;
+  if (devices.length === 1) {
+    download(devices[0].name + ".cfg", finalScript(devices[0]));
+    toast("已下载 " + devices[0].name + ".cfg");
+    return;
+  }
+  devices.forEach((d, i) => {
+    setTimeout(() => download(d.name + ".cfg", finalScript(d)), i * 180);
+  });
+  toast("正在下载 " + devices.length + " 个脚本文件");
+});
+
+document.getElementById("dlTopoBtn").addEventListener("click", () => {
+  const sc = currentScenario();
+  let xml;
+  try {
+    xml = generateTopo(sc.id);
+  } catch (e) {
+    toast("拓扑生成失败：" + e.message);
+    return;
+  }
+  if (!xml) { toast("当前场景没有拓扑定义"); return; }
+  download(sc.name + ".topo", xml);
+  toast("已下载拓扑，用 eNSP 直接打开");
+});
+
+/* ============================================================
+   执行面板：通过本地 server.js 把脚本送到 eNSP 设备
+   ============================================================ */
+const execPanel = document.getElementById("execPanel");
+const execBody = document.getElementById("execBody");
+const portSel = document.getElementById("portSel");
+const execStatus = document.getElementById("execStatus");
+let execWs = null, execPort = null, execRunning = false, connectResolve = null;
+
+function servedByServer() {
+  return location.protocol === "http:" || location.protocol === "https:";
+}
+
+// 当前要执行/复制的设备：自由拓扑模式取画布选中设备，场景模式取标签页设备
+function activeDevice() {
+  if (document.body.classList.contains("builder-mode")) {
+    const n = bldNode(bld.sel);
+    if (!n) return null;
+    return { name: n.name, script: bldScriptFor(n) };
+  }
+  if (state.tab < 0) return null;
+  return buildDevices()[state.tab] || null;
+}
+
+// 自由拓扑模式下，优先连到选中设备对应的 telnet 端口
+function preferredPort() {
+  if (!document.body.classList.contains("builder-mode")) return null;
+  const n = bldNode(bld.sel);
+  if (!n) return null;
+  return bldComPorts()[n.id] || null;
+}
+
+function setExecStatus(text, kind) {
+  execStatus.textContent = text;
+  execStatus.className = "exec-status" + (kind ? " " + kind : "");
+}
+
+function execLine(cls, html) {
+  const d = document.createElement("div");
+  d.className = "exec-line " + cls;
+  d.innerHTML = html;
+  execBody.appendChild(d);
+  execBody.scrollTop = execBody.scrollHeight;
+}
+
+function handleWsMessage(m) {
+  switch (m.type) {
+    case "scan_result":
+      if (m.ports.length) {
+        const pref = preferredPort();
+        const pick = pref && m.ports.includes(pref) ? pref : m.ports[0];
+        portSel.innerHTML = m.ports.map(p => '<option value="' + p + '">端口 ' + p + '</option>').join("");
+        portSel.value = pick;
+        setExecStatus("发现 " + m.ports.length + " 台设备");
+        execLine("sys", "发现 " + m.ports.length + " 个监听端口：" + m.ports.join(", "));
+        if (pref && pick === pref) execLine("sys", "已按画布选中设备自动选择端口 " + pref);
+        execWs.send(JSON.stringify({ type: "connect", port: pick }));
+      } else {
+        portSel.innerHTML = '<option value="">未发现设备</option>';
+        setExecStatus("未发现设备", "err");
+        execLine("err", '<span class="mark">!</span> 没有发现监听端口。请确认 eNSP 已打开拓扑且设备已启动（绿色）。');
+      }
+      break;
+    case "connected":
+      execPort = m.port;
+      setExecStatus("已连接 <" + (m.prompt || "?") + ">", "ok");
+      execLine("sys", "已连接端口 " + m.port + (m.prompt ? "，提示符 <" + m.prompt + ">" : ""));
+      if (connectResolve) { connectResolve(); connectResolve = null; }
+      break;
+    case "start":
+      execBody.innerHTML = "";
+      execLine("sys", "开始执行 " + m.total + " 条命令…");
+      execRunning = true;
+      break;
+    case "line":
+      execLine(m.ok ? "ok" : "err",
+        '<span class="mark">' + (m.ok ? "✓" : "✗") + "</span>" +
+        '<span class="cmd">' + xmlEsc(m.cmd) + "</span>" +
+        (m.output ? '<span class="out">' + xmlEsc(m.output) + "</span>" : ""));
+      setExecStatus("执行中 " + m.index + "/" + m.total);
+      break;
+    case "done":
+      execLine("sys", "执行完成，共 " + m.total + " 条");
+      setExecStatus("执行完成", "ok");
+      execRunning = false;
+      break;
+    case "error":
+      execLine("err", '<span class="mark">!</span> ' + xmlEsc(m.message));
+      setExecStatus(m.message, "err");
+      execRunning = false;
+      if (connectResolve) { connectResolve(); connectResolve = null; }
+      break;
+  }
+}
+
+function ensureWs() {
+  return new Promise((resolve, reject) => {
+    if (execWs && execWs.readyState === 1) return resolve(execWs);
+    if (!servedByServer()) {
+      return reject(new Error("需要通过 node server.js 启动后访问"));
+    }
+    const ws = new WebSocket("ws://" + location.host + "/ws");
+    ws.onopen = () => { execWs = ws; resolve(ws); };
+    ws.onerror = () => reject(new Error("连接执行服务失败，请确认 server.js 正在运行"));
+    ws.onclose = () => { execPort = null; setExecStatus("连接已断开", "err"); };
+    ws.onmessage = e => {
+      let m;
+      try { m = JSON.parse(e.data); } catch (err) { return; }
+      handleWsMessage(m);
+    };
+  });
+}
+
+document.getElementById("openExecBtn").addEventListener("click", async () => {
+  execPanel.classList.add("open");
+  if (!servedByServer()) {
+    execBody.innerHTML = "";
+    execLine("err", '<span class="mark">!</span> 当前以本地文件方式打开，执行功能需要先启动本地服务：');
+    execLine("sys", "1. 在本目录执行  node server.js");
+    execLine("sys", "2. 浏览器访问  http://localhost:8080");
+    setExecStatus("未连接服务", "err");
+    return;
+  }
+  try { await ensureWs(); } catch (e) { setExecStatus(e.message, "err"); }
+});
+
+document.getElementById("closeExec").addEventListener("click", () => {
+  execPanel.classList.remove("open");
+});
+
+document.getElementById("scanBtn").addEventListener("click", async () => {
+  try {
+    const ws = await ensureWs();
+    setExecStatus("扫描中…");
+    ws.send(JSON.stringify({ type: "scan" }));
+  } catch (e) {
+    setExecStatus(e.message, "err");
+    toast(e.message);
+  }
+});
+
+portSel.addEventListener("change", async () => {
+  const p = Number(portSel.value);
+  if (!p) return;
+  try {
+    const ws = await ensureWs();
+    setExecStatus("连接中…");
+    ws.send(JSON.stringify({ type: "connect", port: p }));
+  } catch (e) { setExecStatus(e.message, "err"); }
+});
+
+document.getElementById("runBtn").addEventListener("click", async () => {
+  if (execRunning) { toast("正在执行，请等待完成"); return; }
+  const dev = activeDevice();
+  if (!dev) {
+    toast(document.body.classList.contains("builder-mode") ? "先在画布上选中一台设备" : "请先在设备标签里选中一台设备");
+    return;
+  }
+  const script = finalScript(dev);
+  if (!script.trim()) { toast(dev.name + " 没有可执行的命令"); return; }
+  const port = Number(portSel.value);
+  if (!port) { toast("请先扫描并选择端口"); return; }
+
+  try {
+    const ws = await ensureWs();
+    if (execPort !== port) {
+      await new Promise((resolve, reject) => {
+        connectResolve = resolve;
+        ws.send(JSON.stringify({ type: "connect", port }));
+        setTimeout(() => {
+          if (connectResolve) { connectResolve = null; reject(new Error("连接设备超时")); }
+        }, 12000);
+      });
+    }
+    ws.send(JSON.stringify({ type: "exec", port, lines: script.split("\n") }));
+  } catch (e) {
+    setExecStatus(e.message, "err");
+    toast(e.message);
+  }
+});
+
+document.getElementById("cmtToggle").addEventListener("change", e => {
+  state.comments = e.target.checked;
+  renderScripts();
+  saveState();
+});
+
+const themeBtn = document.getElementById("themeBtn");
+const themeIcon = document.getElementById("themeIcon");
+function applyTheme() {
+  document.documentElement.setAttribute("data-theme", state.theme);
+  themeIcon.innerHTML = state.theme === "dark"
+    ? '<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
+    : '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+}
+themeBtn.addEventListener("click", () => {
+  state.theme = state.theme === "dark" ? "light" : "dark";
+  applyTheme();
+  saveState();
+});
+
+/* ============================================================
+   自由拓扑编辑器
+   ============================================================ */
+const BLD_KEY = "ensp-agent-builder-v1";
+
+const LIB_GROUPS = [
+  { title: "路由器", models: ["AR2220", "AR201", "AR3260"] },
+  { title: "交换机", models: ["S5700", "S3700"] },
+  { title: "防火墙", models: ["USG6000V", "USG5500"] },
+  { title: "无线",   models: ["AC6605", "AP4030"] },
+  { title: "终端",   models: ["PC", "Server", "Client", "STA"] },
+  { title: "其它",   models: ["Hub"] }
+];
+
+const NAME_PREFIX = {
+  AR2220: "R", AR201: "R", AR3260: "R",
+  S5700: "SW", S3700: "SW",
+  USG6000V: "FW", USG5500: "FW",
+  AC6605: "AC", AP4030: "AP",
+  PC: "PC", Server: "Server", Client: "Client", STA: "STA", Hub: "Hub"
+};
+
+// 每种型号可用的物理端口名（与 eNSP 界面显示一致）
+const PORT_SPEC = {
+  AR2220:   { prefix: "GE0/0/", first: 0, count: 3 },
+  AR201:    { prefix: "GE0/0/", first: 0, count: 2 },
+  AR3260:   { prefix: "GE0/0/", first: 0, count: 3 },
+  S5700:    { prefix: "GE0/0/", first: 1, count: 24 },
+  S3700:    { prefix: "GE0/0/", first: 1, count: 24 },
+  AC6605:   { prefix: "GE0/0/", first: 1, count: 24 },
+  USG6000V: { prefix: "GE1/0/", first: 0, count: 7 },
+  USG5500:  { prefix: "GE0/0/", first: 0, count: 3 },
+  AP4030:   { prefix: "GE0/0/", first: 0, count: 2 },
+  PC:       { prefix: "E0/0/",  first: 1, count: 1 },
+  Server:   { prefix: "E0/0/",  first: 1, count: 1 },
+  Client:   { prefix: "E0/0/",  first: 1, count: 1 },
+  STA:      { prefix: "E0/0/",  first: 1, count: 1 },
+  Hub:      { prefix: "E0/0/",  first: 1, count: 4 }
+};
+
+const elDevLib = document.getElementById("devLib");
+const elBldCanvas = document.getElementById("bldCanvas");
+const elBldSvg = document.getElementById("bldSvg");
+const elBldProps = document.getElementById("bldProps");
+const elBldHint = document.getElementById("bldHint");
+const elBldLinkBtn = document.getElementById("bldLinkBtn");
+const bldOpenBtn = document.getElementById("bldOpenBtn");
+
+const bld = { nodes: [], edges: [], nets: [], mode: "select", sel: null, linkFrom: null, seq: 1 };
+
+function bldPorts(model) {
+  const s = PORT_SPEC[model] || PORT_SPEC.PC;
+  const out = [];
+  for (let i = 0; i < s.count; i++) out.push(s.prefix + (s.first + i));
+  return out;
+}
+
+// 端口 -> 占用它的对端设备 id
+function bldUsedPorts(id) {
+  const used = {};
+  bld.edges.forEach(e => {
+    if (e.a === id) used[e.pa] = e.b;
+    if (e.b === id) used[e.pb] = e.a;
+  });
+  return used;
+}
+
+function bldFreePort(n) {
+  const used = bldUsedPorts(n.id);
+  return bldPorts(n.model).find(p => !used[p]) || null;
+}
+
+function bldNode(id) {
+  return bld.nodes.find(n => n.id === id) || null;
+}
+
+// 与 generateTopoData 的分配顺序保持一致：可管理设备从 2000 起依次占用 com_port
+function bldComPorts() {
+  let cp = 2000;
+  const map = {};
+  bld.nodes.forEach(n => {
+    const prof = DEVICE_PROFILE[n.model] || DEVICE_PROFILE.PC;
+    map[n.id] = prof.com ? cp++ : 0;
+  });
+  return map;
+}
+
+function bldUniqueName(model) {
+  const pre = NAME_PREFIX[model] || "D";
+  let i = 1;
+  while (bld.nodes.some(n => n.name === pre + i)) i++;
+  return pre + i;
+}
+
+function bldSubLabel(n) {
+  if (isTermModel(n.model) && n.model !== "AP4030" && n.ip) return n.model + " · " + n.ip;
+  return n.model;
+}
+
+/* ---------- 渲染 ---------- */
+function bldRender() {
+  elBldCanvas.querySelectorAll(".node,.node-empty").forEach(el => el.remove());
+
+  if (!bld.nodes.length) {
+    const ph = document.createElement("div");
+    ph.className = "node-empty";
+    ph.innerHTML = "<b>画布是空的</b>从左侧设备库点一下设备就会加进来<br>再点「连线」，依次点两台设备即可连上";
+    elBldCanvas.appendChild(ph);
+  }
+
+  bld.nodes.forEach(n => elBldCanvas.appendChild(bldNodeEl(n)));
+  bldRenderEdges();
+  bldRenderProps();
+  bldRenderHint();
+}
+
+function bldNodeEl(n) {
+  const el = document.createElement("div");
+  el.className = "node" + (bld.sel === n.id ? " sel" : "") + (bld.linkFrom === n.id ? " linkfrom" : "");
+  el.dataset.id = n.id;
+  el.style.left = n.x + "px";
+  el.style.top = n.y + "px";
+
+  const c = deviceColor(n.model);
+  el.innerHTML =
+    '<div class="node-box" style="border-color:' + c + ';color:' + c + '">' + xmlEsc(n.name || "?") + '</div>' +
+    '<div class="node-model">' + xmlEsc(bldSubLabel(n)) + '</div>';
+
+  let dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
+
+  el.addEventListener("pointerdown", ev => {
+    if (ev.button !== 0) return;
+    dragging = true; moved = false;
+    sx = ev.clientX; sy = ev.clientY; ox = n.x; oy = n.y;
+    try { el.setPointerCapture(ev.pointerId); } catch (e) {}
+    ev.preventDefault();
+  });
+
+  el.addEventListener("pointermove", ev => {
+    if (!dragging) return;
+    const dx = ev.clientX - sx, dy = ev.clientY - sy;
+    if (!moved && Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+    if (!moved) return;
+    const w = elBldCanvas.clientWidth || 900;
+    const h = elBldCanvas.clientHeight || 560;
+    n.x = Math.max(38, Math.min(w - 38, ox + dx));
+    n.y = Math.max(30, Math.min(h - 28, oy + dy));
+    el.style.left = n.x + "px";
+    el.style.top = n.y + "px";
+    bldRenderEdges();
+  });
+
+  el.addEventListener("pointerup", ev => {
+    if (!dragging) return;
+    dragging = false;
+    try { el.releasePointerCapture(ev.pointerId); } catch (e) {}
+    if (moved) { bldSave(); return; }
+    bldNodeClick(n);
+  });
+
+  el.addEventListener("pointercancel", () => { dragging = false; });
+  return el;
+}
+
+function bldRenderEdges() {
+  const w = elBldCanvas.clientWidth || 900;
+  const h = elBldCanvas.clientHeight || 560;
+  elBldSvg.setAttribute("viewBox", "0 0 " + w + " " + h);
+
+  let out = "";
+  bld.edges.forEach(e => {
+    const a = bldNode(e.a), b = bldNode(e.b);
+    if (!a || !b) return;
+    const hot = bld.sel === e.a || bld.sel === e.b || bld.linkFrom === e.a || bld.linkFrom === e.b;
+    const color = hot ? deviceColor(a.model) : "var(--muted)";
+    out += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y +
+      '" stroke="' + color + '" stroke-width="' + (hot ? 2.1 : 1.6) +
+      '" opacity="' + (hot ? 0.95 : 0.42) + '" stroke-linecap="round" />';
+
+    // 端口标注常显：从节点框边缘沿射线外移，再沿法线偏一点，避免压住节点与连线
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist, uy = dy / dist;
+    const nx = -uy, ny = ux;
+    const lbColor = hot ? deviceColor(a.model) : "var(--muted)";
+
+    // 射线与 62×34 节点框的交点距离
+    const edgeDist = (vx, vy) => Math.min(
+      Math.abs(vx) < 1e-6 ? 1e6 : 31 / Math.abs(vx),
+      Math.abs(vy) < 1e-6 ? 1e6 : 17 / Math.abs(vy)
+    );
+    const place = (px, py, vx, vy, sign, text) => {
+      const tEdge = edgeDist(vx, vy) + 12;
+      const vOff = 10 * sign;
+      const lx = px + vx * tEdge + nx * vOff;
+      const ly = py + vy * tEdge + ny * vOff + 3;
+      const anchor = vx > 0.06 ? "start" : (vx < -0.06 ? "end" : "middle");
+      return '<text x="' + lx + '" y="' + ly + '" text-anchor="' + anchor +
+        '" font-size="9.5" font-family="ui-monospace,Consolas,monospace"' +
+        ' fill="' + lbColor + '" stroke="var(--bg)" stroke-width="3" paint-order="stroke"' +
+        ' opacity="' + (hot ? 1 : 0.8) + '">' + xmlEsc(text) + '</text>';
+    };
+
+    // 连线较短时两端上下错开，防止互相压住
+    const flip = dist < 150 ? -1 : 1;
+    out += place(a.x, a.y, ux, uy, flip, e.pa);
+    out += place(b.x, b.y, -ux, -uy, -flip, e.pb);
+  });
+  elBldSvg.innerHTML = out;
+}
+
+function bldRefreshLabel(n) {
+  const el = elBldCanvas.querySelector('.node[data-id="' + n.id + '"]');
+  if (!el) return;
+  const box = el.querySelector(".node-box");
+  const sub = el.querySelector(".node-model");
+  if (box) box.textContent = n.name || "?";
+  if (sub) sub.textContent = bldSubLabel(n);
+}
+
+function bldRenderHint() {
+  if (bld.mode === "link") {
+    const f = bldNode(bld.linkFrom);
+    elBldHint.textContent = f
+      ? "起点：" + f.name + " —— 点另一台设备完成连线"
+      : "连线模式：先点起点设备，再点目标设备";
+  } else if (bld.sel && bldNode(bld.sel)) {
+    elBldHint.textContent = "已选中 " + bldNode(bld.sel).name + "，拖动可移动，右侧可改属性";
+  } else {
+    elBldHint.textContent = "从左侧点设备加入画布，拖动可移动位置";
+  }
+}
+
+/* ---------- 属性面板 ---------- */
+function bldRenderProps() {
+  const n = bldNode(bld.sel);
+  if (!n) {
+    elBldProps.innerHTML = '<p class="bld-empty">未选中设备<br>点画布上的设备查看/修改属性</p>';
+    return;
+  }
+
+  const used = bldUsedPorts(n.id);
+  const ipMap = bldIfIpMap();
+  const canEditIf = !isTermModel(n.model) && n.model !== "AP4030" && n.model !== "Hub";
+  const manual = n.ifIp || {};
+
+  const ports = bldPorts(n.model).map(p => {
+    const peer = used[p] ? bldNode(used[p]) : null;
+    const info = ipMap[n.id + "|" + p];
+
+    if (!peer) {
+      return '<div class="port-row"><span class="port-nm">' + p + '</span>' +
+        '<span class="port-idle">空闲</span></div>';
+    }
+    if (!canEditIf) {
+      return '<div class="port-row used"><span class="port-nm">' + p + '</span>' +
+        '<span class="port-peer">→ ' + xmlEsc(peer.name) + '</span></div>';
+    }
+    // 路由/防火墙/AC/交换机：接口地址可手填，留空则用 IP 规划的结果
+    const val = manual[p] ? manual[p] : "";
+    return '<div class="port-row used">' +
+      '<span class="port-nm" title="连到 ' + xmlEsc(peer.name) + '">' + p + '</span>' +
+      '<input class="port-ip' + (manual[p] ? " set" : "") + '" data-port="' + p + '" value="' + xmlEsc(val) +
+        '" placeholder="' + xmlEsc(info ? info.ip + "/" + (info.bits || 24) : "IP/掩码") + '">' +
+      '<span class="port-peer">→ ' + xmlEsc(peer.name) + '</span></div>';
+  }).join("");
+
+  const isHost = isTermModel(n.model) && n.model !== "AP4030";
+  const ipFields = isHost
+    ? '<div class="prop-row"><label>IP 地址</label><input id="pIp" value="' + xmlEsc(n.ip) + '" placeholder="192.168.1.10"></div>' +
+      '<div class="prop-row"><label>子网掩码</label><input id="pMask" value="' + xmlEsc(n.mask) + '" placeholder="255.255.255.0"></div>' +
+      '<div class="prop-row"><label>网关</label><input id="pGw" value="' + xmlEsc(n.gw) + '" placeholder="192.168.1.1"></div>'
+    : "";
+
+  const dup = !n.name || bld.nodes.some(x => x.id !== n.id && x.name === n.name);
+  const cp = bldComPorts()[n.id];
+  const comRow = '<div class="prop-row"><label>登录端口</label><input value="' +
+    (cp ? "127.0.0.1:" + cp : "无命令行") + '" disabled></div>';
+
+  elBldProps.innerHTML =
+    '<div class="prop-row"><label>设备名</label><input id="pName" value="' + xmlEsc(n.name) + '"></div>' +
+    '<p class="prop-warn" id="pWarn" style="display:none"></p>' +
+    '<div class="prop-row"><label>型号</label><input value="' + n.model + '" disabled></div>' +
+    comRow +
+    ipFields +
+    '<div class="prop-row"><label>端口（' + bldPorts(n.model).length + '）</label>' +
+      '<div class="prop-ports">' + ports + '</div></div>' +
+    ((n.aiConfig || "").trim()
+      ? '<details class="prop-cfg"><summary>AI 配置（' + (n.aiConfig.trim().split("\n").length) + ' 行）</summary>' +
+        '<pre>' + xmlEsc(n.aiConfig.trim()) + '</pre></details>'
+      : "");
+
+  const nameIn = elBldProps.querySelector("#pName");
+  const warnEl = elBldProps.querySelector("#pWarn");
+
+  function checkName() {
+    const bad = !n.name || bld.nodes.some(x => x.id !== n.id && x.name === n.name);
+    nameIn.classList.toggle("bad", bad);
+    warnEl.style.display = bad ? "block" : "none";
+    warnEl.textContent = bad ? (n.name ? "名称与其他设备重复" : "名称不能为空") : "";
+  }
+
+  if (dup) checkName();
+
+  nameIn.addEventListener("input", () => {
+    const raw = nameIn.value.replace(/[^\w\-]/g, "");
+    if (raw !== nameIn.value) nameIn.value = raw;
+    n.name = raw;
+    checkName();
+    bldRefreshLabel(n);
+    bldSave();
+  });
+
+  [["pIp", "ip"], ["pMask", "mask"], ["pGw", "gw"]].forEach(([id, key]) => {
+    const inp = elBldProps.querySelector("#" + id);
+    if (!inp) return;
+    inp.addEventListener("input", () => {
+      n[key] = inp.value.trim();
+      bldRefreshLabel(n);
+      bldSave();
+    });
+  });
+
+  // 接口地址手填：留空表示沿用 IP 规划的结果
+  elBldProps.querySelectorAll(".port-ip").forEach(inp => {
+    inp.addEventListener("input", () => {
+      const p = inp.dataset.port;
+      const v = inp.value.trim();
+      if (!n.ifIp) n.ifIp = {};
+      if (!v) {
+        delete n.ifIp[p];
+        inp.classList.remove("set", "bad");
+        inp.title = "";
+      } else if (parseIfIp(v)) {
+        n.ifIp[p] = v;
+        inp.classList.remove("bad");
+        inp.classList.add("set");
+        inp.title = "已手动指定，清空可恢复自动分配";
+      } else {
+        inp.classList.add("bad");
+        inp.title = "格式：192.168.10.1/24 或 192.168.10.1 255.255.255.0";
+        return;
+      }
+      bldSave();
+    });
+    // 失焦时把自动值补成完整写法，省得来回查
+    inp.addEventListener("blur", () => {
+      const v = inp.value.trim();
+      if (!v) { bldRenderProps(); return; }
+      const parsed = parseIfIp(v);
+      if (parsed && !/\//.test(v) && !/\s/.test(v)) {
+        inp.value = parsed.ip + "/" + (parsed.bits || 24);
+        n.ifIp = n.ifIp || {};
+        n.ifIp[inp.dataset.port] = inp.value;
+        inp.classList.add("set");
+        bldSave();
+      }
+    });
+  });
+}
+
+/* ---------- 操作 ---------- */
+function bldNodeClick(n) {
+  if (bld.mode === "link") {
+    if (!bld.linkFrom) { bld.linkFrom = n.id; bld.sel = n.id; bldRender(); return; }
+    if (bld.linkFrom === n.id) { bld.linkFrom = null; bldRender(); return; }
+    bldConnect(bld.linkFrom, n.id);
+    return;
+  }
+  bld.sel = n.id;
+  bldRender();
+}
+
+function bldConnect(aId, bId) {
+  const a = bldNode(aId), b = bldNode(bId);
+  if (!a || !b) return;
+
+  if (bld.edges.some(e => (e.a === aId && e.b === bId) || (e.a === bId && e.b === aId))) {
+    toast(a.name + " 与 " + b.name + " 已经连过了");
+    bld.linkFrom = null; bldRender(); return;
+  }
+
+  const pa = bldFreePort(a), pb = bldFreePort(b);
+  if (!pa || !pb) {
+    toast((!pa ? a.name : b.name) + " 没有空闲端口了");
+    bld.linkFrom = null; bldRender(); return;
+  }
+
+  bld.edges.push({ a: aId, pa, b: bId, pb });
+  bld.linkFrom = null;
+  bld.sel = bId;
+  bldRender();
+  bldSave();
+  toast(a.name + ":" + pa + " ↔ " + b.name + ":" + pb);
+}
+
+function bldAddDevice(model) {
+  const w = elBldCanvas.clientWidth || 900;
+  const h = elBldCanvas.clientHeight || 560;
+  const k = bld.nodes.length;
+
+  const n = {
+    id: "n" + (bld.seq++),
+    name: bldUniqueName(model),
+    model,
+    x: Math.max(64, Math.min(w - 64, 140 + (k % 6) * 106)),
+    y: Math.max(60, Math.min(h - 60, 110 + Math.floor(k / 6) * 94)),
+    ip: "", mask: "255.255.255.0", gw: "", ifIp: {}, aiConfig: ""
+  };
+  bld.nodes.push(n);
+  bld.sel = n.id;
+  if (bld.mode === "link") { bld.mode = "select"; elBldLinkBtn.classList.remove("on"); }
+  bldRender();
+  bldSave();
+}
+
+function bldDelete() {
+  const n = bldNode(bld.sel);
+  if (!n) { toast("先在画布上选中一台设备"); return; }
+  bld.nodes = bld.nodes.filter(x => x.id !== n.id);
+  bld.edges = bld.edges.filter(e => e.a !== n.id && e.b !== n.id);
+  bld.sel = null;
+  bld.linkFrom = null;
+  bldRender();
+  bldSave();
+  toast("已删除 " + n.name);
+}
+
+function bldSetMode(m) {
+  bld.mode = m;
+  bld.linkFrom = null;
+  elBldLinkBtn.classList.toggle("on", m === "link");
+  bldRender();
+}
+
+/* ---------- 存取 ---------- */
+function bldSave() {
+  try {
+    localStorage.setItem(BLD_KEY, JSON.stringify({ nodes: bld.nodes, edges: bld.edges, nets: bld.nets, seq: bld.seq }));
+  } catch (e) { /* 忽略 */ }
+}
+
+function bldLoad() {
+  try {
+    const raw = localStorage.getItem(BLD_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (Array.isArray(d.nodes)) {
+      bld.nodes = d.nodes.filter(n => n && n.id && n.model && DEVICE_PROFILE[n.model]).map(n => ({
+        id: n.id, name: String(n.name || ""), model: n.model,
+        x: Number(n.x) || 120, y: Number(n.y) || 120,
+        ip: n.ip || "", mask: n.mask || "255.255.255.0", gw: n.gw || "",
+        ifIp: (n.ifIp && typeof n.ifIp === "object") ? n.ifIp : {},
+        aiConfig: typeof n.aiConfig === "string" ? n.aiConfig : ""
+      }));
+    }
+    if (Array.isArray(d.edges)) {
+      bld.edges = d.edges.filter(e => e && e.a && e.b && e.pa && e.pb)
+        .map(e => ({ a: e.a, pa: e.pa, b: e.b, pb: e.pb, net: e.net || "" }));
+    }
+    if (Array.isArray(d.nets)) {
+      bld.nets = d.nets.filter(n => n && n.id && n.cidr)
+        .map(n => ({ id: n.id, name: String(n.name || ""), cidr: String(n.cidr), vlan: n.vlan === "" || n.vlan == null ? "" : String(n.vlan) }));
+    }
+    if (d.seq) bld.seq = d.seq;
+  } catch (e) { bld.nodes = []; bld.edges = []; bld.nets = []; }
+}
+
+/* ---------- IP 规划 ---------- */
+function ipToInt(s) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(s || "").trim());
+  if (!m) return null;
+  const o = [+m[1], +m[2], +m[3], +m[4]];
+  if (o.some(x => x > 255)) return null;
+  return ((o[0] * 16777216) + (o[1] * 65536) + (o[2] * 256) + o[3]) >>> 0;
+}
+
+function intToIp(n) {
+  n = n >>> 0;
+  return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join(".");
+}
+
+function netParse(cidr) {
+  const m = /^([\d.]+)\s*\/\s*(\d{1,2})$/.exec(String(cidr || "").trim());
+  if (!m) return null;
+  const base = ipToInt(m[1]);
+  const bits = +m[2];
+  if (base == null || bits < 8 || bits > 30) return null;
+  const mask = bits === 0 ? 0 : (0xFFFFFFFF << (32 - bits)) >>> 0;
+  return { bits, size: Math.pow(2, 32 - bits), netAddr: (base & mask) >>> 0, maskStr: intToIp(mask) };
+}
+
+function bldNet(id) { return bld.nets.find(n => n.id === id) || null; }
+
+// 接受 192.168.1.1/24、192.168.1.1 255.255.255.0、192.168.1.1（默认 /24）
+function parseIfIp(s) {
+  const t = String(s || "").trim();
+  if (!t) return null;
+  let m = /^([\d.]+)\s*\/\s*(\d{1,2})$/.exec(t);
+  if (m) {
+    const ip = ipToInt(m[1]), bits = +m[2];
+    if (ip == null || bits < 1 || bits > 32) return null;
+    const mask = bits === 32 ? 0xFFFFFFFF : (0xFFFFFFFF << (32 - bits)) >>> 0;
+    return { ip: m[1], mask: intToIp(mask), bits };
+  }
+  m = /^([\d.]+)[\s,]+([\d.]+)$/.exec(t);
+  if (m && ipToInt(m[1]) != null && ipToInt(m[2]) != null) {
+    return { ip: m[1], mask: m[2], bits: 24 };
+  }
+  m = /^([\d.]+)$/.exec(t);
+  if (m && ipToInt(m[1]) != null) return { ip: m[1], mask: "255.255.255.0", bits: 24 };
+  return null;
+}
+function isTermModel(m) { return m === "PC" || m === "Server" || m === "Client" || m === "STA" || m === "AP4030"; }
+function isL3Model(m) { return /^AR/.test(m) || /^USG/.test(m) || /^AC/.test(m); }
+function isSwModel(m) { return /^S\d/.test(m) || m === "Hub"; }
+
+// 每条链路的地址分配结果：{ [edgeIndex]: { net, a:{ip,mask,bits,host}, b:{...} } }
+function bldIpPlan() {
+  const plan = {};
+  if (!bld.edges.length) return plan;
+
+  // 每个网段里是否存在三层设备（决定交换机端口是配 Vlanif 还是纯 access）
+  const hasL3 = {};
+  bld.edges.forEach(e => {
+    const net = bldNet(e.net);
+    if (!net) return;
+    const a = bldNode(e.a), b = bldNode(e.b);
+    if (!a || !b) return;
+    if (isL3Model(a.model) || isL3Model(b.model)) hasL3[net.id] = true;
+  });
+
+  const used = {};
+  const take = (netId, size, prefer) => {
+    if (!used[netId]) used[netId] = new Set();
+    const set = used[netId];
+    let h = prefer;
+    const max = size - 2;
+    while (h <= max && set.has(h)) h++;
+    if (h > max) return null;
+    set.add(h);
+    return h;
+  };
+
+  // 交换机在同一网段只占一个地址（对应一个 Vlanif），多个 access 口共用
+  const swNetDone = new Set();
+
+  bld.edges.forEach((e, i) => {
+    const net = bldNet(e.net);
+    if (!net) return;
+    const p = netParse(net.cidr);
+    if (!p) return;
+    const a = bldNode(e.a), b = bldNode(e.b);
+    if (!a || !b) return;
+
+    const entry = { net, a: null, b: null };
+    [[a, "a"], [b, "b"]].forEach(([dev, k]) => {
+      if (dev.model === "AP4030") return;                       // AP 走二层上线，不配地址
+      if (isSwModel(dev.model) && hasL3[net.id]) return;        // 有上游三层时交换机只做 access
+      if (isSwModel(dev.model)) {
+        const key = dev.id + "|" + net.id;
+        if (swNetDone.has(key)) return;                         // 同网段已分配过 Vlanif
+        swNetDone.add(key);
+      }
+      const prefer = isTermModel(dev.model) ? 10 : 1;
+      const h = take(net.id, p.size, prefer);
+      if (h == null) return;
+      entry[k] = { ip: intToIp((p.netAddr + h) >>> 0), mask: p.maskStr, bits: p.bits, host: h };
+    });
+    plan[i] = entry;
+  });
+
+  // 网段网关：优先路由器/防火墙/AC，其次交换机 Vlanif
+  const gw = {};
+  Object.keys(plan).forEach(i => {
+    const en = plan[i];
+    const e = bld.edges[i];
+    const a = bldNode(e.a), b = bldNode(e.b);
+    if (!a || !b) return;
+    if (gw[en.net.id]) return;
+    const cand = [];
+    if (en.a) cand.push([a, en.a]);
+    if (en.b) cand.push([b, en.b]);
+    const l3 = cand.find(([d]) => isL3Model(d.model));
+    const pick = l3 || cand.find(([d]) => isSwModel(d.model));
+    if (pick) gw[en.net.id] = pick[1].ip;
+  });
+  Object.defineProperty(plan, "gw", { value: gw, enumerable: false });
+  return plan;
+}
+
+// 节点端口 -> 已分配地址，供配置生成使用；手填的接口地址优先于 IP 规划
+function bldIfIpMap() {
+  const plan = bldIpPlan();
+  const map = {};
+  Object.keys(plan).forEach(i => {
+    const e = bld.edges[i], en = plan[i];
+    if (!e || !en) return;
+    if (en.a) map[e.a + "|" + e.pa] = { ip: en.a.ip, mask: en.a.mask, bits: en.a.bits, net: en.net };
+    if (en.b) map[e.b + "|" + e.pb] = { ip: en.b.ip, mask: en.b.mask, bits: en.b.bits, net: en.net };
+  });
+
+  bld.nodes.forEach(n => {
+    const t = n.ifIp || {};
+    Object.keys(t).forEach(p => {
+      const v = parseIfIp(t[p]);
+      if (!v) return;
+      const auto = map[n.id + "|" + p] || {};
+      map[n.id + "|" + p] = { ip: v.ip, mask: v.mask, bits: v.bits, net: auto.net || null, manual: true };
+    });
+  });
+  return map;
+}
+
+// 节点端口 -> 所属网段（不要求该端口有 IP，交换机二层口也要能查到 VLAN）
+function bldPortNetMap() {
+  const map = {};
+  bld.edges.forEach(e => {
+    const net = bldNet(e.net);
+    if (!net) return;
+    map[e.a + "|" + e.pa] = net;
+    map[e.b + "|" + e.pb] = net;
+  });
+  return map;
+}
+
+// 把规划结果写回终端节点（.topo 里的启动参数靠这几个字段）
+function bldApplyIpPlan() {
+  const plan = bldIpPlan();
+  const gw = plan.gw || {};
+  Object.keys(plan).forEach(i => {
+    const en = plan[i], e = bld.edges[i];
+    if (!e || !en) return;
+    [[e.a, en.a], [e.b, en.b]].forEach(([id, ip]) => {
+      if (!ip) return;
+      const dev = bldNode(id);
+      if (!dev) return;
+      if (isTermModel(dev.model) && dev.model !== "AP4030") {
+        dev.ip = ip.ip;
+        dev.mask = ip.mask;
+        dev.gw = gw[en.net.id] || "";
+      }
+    });
+  });
+}
+
+function bldNextCidr() {
+  // 自动分配时按 192.168.<10*(n+1)>.0/24 递推，跳过已占用的
+  const taken = new Set(bld.nets.map(n => {
+    const p = netParse(n.cidr);
+    return p ? intToIp(p.netAddr) : "";
+  }));
+  for (let i = 1; i < 250; i++) {
+    const base = "192.168." + (i * 10) + ".0";
+    if (!taken.has(base)) return base + "/24";
+  }
+  return "10.0.0.0/24";
+}
+
+function bldAutoAssign() {
+  if (!bld.edges.length) { toast("先连几台设备再自动分配"); return; }
+
+  // 交换机是二层桥接设备：挂在同一台交换机上的链路应属同一个网段
+  const parent = bld.edges.map((_, i) => i);
+  const find = i => {
+    while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; }
+    return i;
+  };
+  const union = (x, y) => {
+    const rx = find(x), ry = find(y);
+    if (rx !== ry) parent[ry] = rx;
+  };
+
+  const bySwitch = {};
+  bld.edges.forEach((e, i) => {
+    [e.a, e.b].forEach(id => {
+      const d = bldNode(id);
+      if (d && isSwModel(d.model)) (bySwitch[id] = bySwitch[id] || []).push(i);
+    });
+  });
+  Object.keys(bySwitch).forEach(id => {
+    const list = bySwitch[id];
+    for (let k = 1; k < list.length; k++) union(list[0], list[k]);
+  });
+
+  const groups = {};
+  bld.edges.forEach((e, i) => {
+    const r = find(i);
+    (groups[r] = groups[r] || []).push(i);
+  });
+
+  let created = 0;
+  Object.keys(groups).forEach(r => {
+    const list = groups[r];
+    // 组里已有网段就沿用，避免把用户手选的结果冲掉
+    let netId = list.map(i => bld.edges[i].net).find(x => bldNet(x)) || "";
+    if (!netId) {
+      const idx = bld.nets.length + 1;
+      netId = "net_" + Date.now().toString(36) + "_" + idx;
+      bld.nets.push({ id: netId, name: "网段 " + idx, cidr: bldNextCidr(), vlan: String(idx * 10) });
+      created++;
+    }
+    list.forEach(i => { bld.edges[i].net = netId; });
+  });
+
+  ipRender();
+  bldSave();
+  toast(created ? "已生成 " + created + " 个网段（同交换机下的链路合并）" : "所有链路都已有网段");
+}
+
+const elIpMask = document.getElementById("ipMask");
+const elIpNets = document.getElementById("ipNets");
+const elIpLinks = document.getElementById("ipLinks");
+const elIpNote = document.getElementById("ipNote");
+
+function ipOpen() {
+  if (!bld.nodes.length) { toast("先往画布上加几台设备"); return; }
+  ipRender();
+  elIpMask.classList.add("open");
+}
+
+function ipRender() {
+  ipRenderNets();
+  ipRenderLinks();
+  const used = bld.edges.filter(e => bldNet(e.net)).length;
+  elIpNote.textContent = bld.edges.length
+    ? used + " / " + bld.edges.length + " 条链路已分配网段"
+    : "画布上还没有链路";
+}
+
+function ipRenderNets() {
+  if (!bld.nets.length) {
+    elIpNets.innerHTML = '<p class="ip-empty">还没有网段。点「+ 网段」手动添加，或点下面「自动分配」按链路批量生成。</p>';
+    return;
+  }
+  elIpNets.innerHTML = "";
+  bld.nets.forEach(net => {
+    const p = netParse(net.cidr);
+    const row = document.createElement("div");
+    row.className = "ip-net";
+    row.innerHTML =
+      '<input data-k="name" value="' + xmlEsc(net.name) + '" placeholder="网段名（如 用户 VLAN）">' +
+      '<input data-k="cidr" value="' + xmlEsc(net.cidr) + '" placeholder="192.168.10.0/24"' + (p ? "" : ' class="bad"') + '>' +
+      '<input data-k="vlan" value="' + xmlEsc(net.vlan) + '" placeholder="VLAN">' +
+      '<button class="ip-del" title="删除该网段">×</button>';
+
+    row.querySelectorAll("input").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const k = inp.dataset.k;
+        net[k] = inp.value.trim();
+        if (k === "cidr") inp.classList.toggle("bad", !netParse(inp.value));
+        ipRenderLinks();
+        bldSave();
+      });
+    });
+    row.querySelector(".ip-del").addEventListener("click", () => {
+      bld.nets = bld.nets.filter(x => x.id !== net.id);
+      bld.edges.forEach(e => { if (e.net === net.id) e.net = ""; });
+      ipRender();
+      bldSave();
+    });
+    elIpNets.appendChild(row);
+  });
+}
+
+function ipRenderLinks() {
+  if (!bld.edges.length) {
+    elIpLinks.innerHTML = '<p class="ip-empty">画布上还没有链路。先点「连线」把设备连起来。</p>';
+    return;
+  }
+  const plan = bldIpPlan();
+  // 没分到地址时说清原因，别只给一个破折号
+  const epText = (dev, info) => {
+    if (info) return info.ip;
+    if (dev.model === "AP4030") return "CAPWAP";
+    if (isSwModel(dev.model)) return "二层";
+    return "—";
+  };
+  elIpLinks.innerHTML = "";
+  bld.edges.forEach((e, i) => {
+    const a = bldNode(e.a), b = bldNode(e.b);
+    if (!a || !b) return;
+    const en = plan[i] || {};
+    const opts = '<option value="">未分配</option>' + bld.nets.map(n =>
+      '<option value="' + n.id + '"' + (e.net === n.id ? " selected" : "") + '>' +
+      xmlEsc(n.name || n.cidr) + '</option>').join("");
+
+    const row = document.createElement("div");
+    row.className = "ip-link";
+    row.innerHTML =
+      '<div class="ip-ep"><b>' + xmlEsc(a.name) + '</b><span>' + xmlEsc(e.pa) + '</span>' +
+        '<span class="ip-addr' + (en.a ? "" : " dim") + '">' + epText(a, en.a) + '</span></div>' +
+      '<select>' + opts + '</select>' +
+      '<div class="ip-ep"><span class="ip-addr' + (en.b ? "" : " dim") + '">' + epText(b, en.b) + '</span>' +
+        '<span>' + xmlEsc(e.pb) + '</span><b>' + xmlEsc(b.name) + '</b></div>';
+
+    row.querySelector("select").addEventListener("change", ev => {
+      e.net = ev.target.value;
+      ipRenderLinks();
+      ipRenderNote();
+      bldSave();
+    });
+    elIpLinks.appendChild(row);
+  });
+}
+
+function ipRenderNote() {
+  const used = bld.edges.filter(e => bldNet(e.net)).length;
+  elIpNote.textContent = used + " / " + bld.edges.length + " 条链路已分配网段";
+}
+
+/* ---------- 导出 ---------- */
+function bldValidate() {
+  if (!bld.nodes.length) { toast("画布上还没有设备"); return false; }
+  if (bld.nodes.some(n => !n.name)) { toast("有设备还没填名称"); return false; }
+  const names = bld.nodes.map(n => n.name);
+  if (new Set(names).size !== names.length) { toast("设备名有重复，请先改掉"); return false; }
+  return true;
+}
+
+function bldTopoData() {
+  const devs = bld.nodes.map(n => [
+    n.name, n.model, Math.round(n.x), Math.round(n.y),
+    isTermModel(n.model) && n.model !== "AP4030"
+      ? (n.ip ? { ip: n.ip, mask: n.mask || "255.255.255.0", gw: n.gw || "" } : {})
+      : {}
+  ]);
+  const links = bld.edges.map(e => {
+    const a = bldNode(e.a), b = bldNode(e.b);
+    return a && b ? [a.name, e.pa, b.name, e.pb] : null;
+  }).filter(Boolean);
+  return { devs, links, tips: [] };
+}
+
+function vrpIf(p) {
+  return String(p).replace(/^GE/, "GigabitEthernet").replace(/^E(\d)/, "Ethernet$1");
+}
+
+function bldScriptFor(n) {
+  if (n.aiConfig && n.aiConfig.trim()) return n.aiConfig.trim();
+  const used = bldUsedPorts(n.id);
+  const ipMap = bldIfIpMap();
+  const netMap = bldPortNetMap();
+  const lines = ["# " + n.name + " | " + n.model + " | 自由拓扑生成的基础配置"];
+
+  if (n.model === "AP4030") {
+    lines.push("# AP 没有可执行的命令行配置，加电后由 AC 通过 CAPWAP 下发。");
+    lines.push("# 前提：AC 上已配 capwap source interface 与 ap auth-mode no-auth；");
+    lines.push("# 跨网段还需 DHCP option 43 sub-option 2 ip-address <AC地址>。");
+    return lines.join("\n");
+  }
+
+  if (n.model === "Hub") {
+    lines.push("# 集线器是纯物理层设备，没有命令行，不需要任何配置。");
+    lines.push("# 所有端口在同一个冲突域里，接进来的设备视为同一网段。");
+    lines.push("# 同一时刻只能有一台设备发送，接多了会明显冲突重传。");
+    return lines.join("\n");
+  }
+
+  lines.push("system-view");
+  lines.push("sysname " + n.name);
+
+  if (isTermModel(n.model) && n.model !== "AP4030") {
+    lines.push("# 终端地址已写入 .topo 的启动参数，打开即生效：");
+    lines.push("#   IP " + (n.ip || "DHCP 自动获取") +
+      (n.ip ? " / " + n.mask + " / 网关 " + (n.gw || "-") : ""));
+    return lines.join("\n");
+  }
+
+  const ports = Object.keys(used);
+  const isSw = isSwModel(n.model);
+
+  // 交换机：端口划 VLAN + Vlanif 配网关地址
+  const swAccess = {};   // port -> vlan
+  const swVlanif = {};   // vlan -> { ip, mask }
+  if (isSw) {
+    ports.forEach(p => {
+      const info = ipMap[n.id + "|" + p];
+      const net = netMap[n.id + "|" + p];
+      const vlan = net ? String(net.vlan || "").trim() : "";
+      if (!/^\d+$/.test(vlan)) return;
+      swAccess[p] = vlan;
+      // 只有端口自己拿到地址时才生成 Vlanif（有上游三层设备时交换机只做接入）
+      if (info && info.ip && !swVlanif[vlan]) swVlanif[vlan] = { ip: info.ip, mask: info.mask };
+    });
+    const vlans = Object.keys(swVlanif).sort((a, b) => a - b);
+    if (vlans.length) {
+      lines.push("");
+      lines.push("vlan batch " + vlans.join(" "));
+      vlans.forEach(v => {
+        lines.push("");
+        lines.push("interface Vlanif" + v);
+        lines.push(" ip address " + swVlanif[v].ip + " " + swVlanif[v].mask);
+        lines.push(" quit");
+      });
+    }
+  }
+
+  if (ports.length) {
+    ports.forEach(p => {
+      const peer = bldNode(used[p]);
+      const info = ipMap[n.id + "|" + p];
+      lines.push("#");
+      lines.push("interface " + vrpIf(p));
+      lines.push(" description to-" + (peer ? peer.name : "peer"));
+      if (isSw) {
+        if (swAccess[p]) {
+          lines.push(" port link-type access");
+          lines.push(" port default vlan " + swAccess[p]);
+        } else if (info && !swAccess[p]) {
+          lines.push("# 该端口所在网段没填 VLAN，交换机无法起三层接口，按需补 VLAN 或改用 Trunk");
+        }
+      } else if (info) {
+        lines.push(" ip address " + info.ip + " " + info.mask);
+      }
+      lines.push(" undo shutdown");
+      lines.push(" quit");
+    });
+  } else {
+    lines.push("# 该设备尚未连线，没有生成接口配置");
+  }
+
+  if (/^USG/.test(n.model)) {
+    lines.push("#");
+    lines.push("# 防火墙默认拒绝跨域流量，按需补充：");
+    lines.push("# firewall zone trust / untrust / dmz 并 add interface");
+    lines.push("# security-policy rule name <name> ... action permit");
+  }
+  if (n.model === "AC6605") {
+    lines.push("#");
+    lines.push("# 无线业务还需：vlan / dhcp / wlan / capwap source interface / ap-group");
+  }
+
+  lines.push("#");
+  lines.push("return");
+  lines.push("save");
+  return lines.join("\n");
+}
+
+/* ---------- 事件绑定 ---------- */
+function renderDevLib() {
+  elDevLib.innerHTML = LIB_GROUPS.map(g =>
+    '<div class="lib-group">' + g.title + '</div>' +
+    g.models.map(m =>
+      '<button class="lib-item" data-model="' + m + '" title="加入 ' + m + '">' +
+        '<span class="lib-dot" style="background:' + deviceColor(m) + '"></span>' +
+        '<span class="lib-name">' + m + '</span>' +
+        '<span class="lib-sub">' + bldPorts(m).length + ' 端口</span>' +
+      '</button>'
+    ).join("")
+  ).join("");
+
+  elDevLib.querySelectorAll(".lib-item").forEach(btn => {
+    btn.addEventListener("click", () => bldAddDevice(btn.dataset.model));
+  });
+}
+
+function bldOpen() {
+  document.body.classList.add("builder-mode");
+  bldOpenBtn.classList.add("on");
+  bldRender();
+  requestAnimationFrame(() => bldRenderEdges());
+}
+
+function bldClose() {
+  document.body.classList.remove("builder-mode");
+  bldOpenBtn.classList.remove("on");
+}
+
+bldOpenBtn.addEventListener("click", () => {
+  document.body.classList.contains("builder-mode") ? bldClose() : bldOpen();
+});
+
+document.getElementById("bldBackBtn").addEventListener("click", bldClose);
+
+elBldLinkBtn.addEventListener("click", () => {
+  bldSetMode(bld.mode === "link" ? "select" : "link");
+});
+
+document.getElementById("bldDelBtn").addEventListener("click", bldDelete);
+
+/* ---------- IP 规划事件 ---------- */
+document.getElementById("bldIpBtn").addEventListener("click", ipOpen);
+document.getElementById("ipClose").addEventListener("click", () => elIpMask.classList.remove("open"));
+document.getElementById("ipCancel").addEventListener("click", () => elIpMask.classList.remove("open"));
+elIpMask.addEventListener("click", ev => { if (ev.target === elIpMask) elIpMask.classList.remove("open"); });
+
+document.getElementById("ipAddNet").addEventListener("click", () => {
+  const idx = bld.nets.length + 1;
+  bld.nets.push({
+    id: "net_" + Date.now().toString(36),
+    name: "网段 " + idx,
+    cidr: bldNextCidr(),
+    vlan: String(idx * 10)
+  });
+  ipRender();
+  bldSave();
+});
+
+document.getElementById("ipAutoBtn").addEventListener("click", bldAutoAssign);
+
+document.getElementById("ipSave").addEventListener("click", () => {
+  const bad = bld.nets.find(n => !netParse(n.cidr));
+  if (bad) { toast("网段 " + (bad.name || bad.cidr) + " 的格式不对，应为 192.168.10.0/24"); return; }
+  bldApplyIpPlan();
+  bldSave();
+  elIpMask.classList.remove("open");
+  bldRender();
+  const cnt = Object.keys(bldIfIpMap()).length;
+  toast(cnt ? "已分配 " + cnt + " 个接口地址，配置里会带上 ip address" : "已保存，但还没有可分配的地址");
+});
+
+document.getElementById("bldClearBtn").addEventListener("click", () => {
+  if (!bld.nodes.length) { toast("画布已经是空的"); return; }
+  if (!confirm("清空画布上的 " + bld.nodes.length + " 台设备？此操作不可撤销。")) return;
+  bld.nodes = []; bld.edges = []; bld.sel = null; bld.linkFrom = null;
+  bldRender();
+  bldSave();
+});
+
+document.getElementById("bldTopoBtn").addEventListener("click", () => {
+  if (!bldValidate()) return;
+  let xml;
+  try { xml = generateTopoData(bldTopoData()); }
+  catch (e) { toast("生成失败：" + e.message); return; }
+  if (!xml) { toast("生成失败，请检查设备与连线"); return; }
+  download("自由拓扑.topo", xml);
+  toast("已下载 .topo，用 eNSP 直接打开");
+});
+
+document.getElementById("bldScriptBtn").addEventListener("click", () => {
+  if (!bldValidate()) return;
+  const list = bld.nodes.map(n => ({ name: n.name, text: bldScriptFor(n) + "\n" }));
+  list.forEach((d, i) => setTimeout(() => download(d.name + ".cfg", d.text), i * 180));
+  toast("正在下载 " + list.length + " 个配置");
+});
+
+document.getElementById("bldExecBtn").addEventListener("click", async () => {
+  const n = bldNode(bld.sel);
+  if (!n) { toast("先在画布上选中一台设备"); return; }
+  if (!bldComPorts()[n.id]) {
+    toast(n.name + (n.model === "Hub" ? " 是集线器，没有命令行" : " 没有命令行，地址写在 .topo 里"));
+    return;
+  }
+  execPanel.classList.add("open");
+  if (!servedByServer()) {
+    execBody.innerHTML = "";
+    execLine("err", '<span class="mark">!</span> 当前以本地文件方式打开，执行功能需要先启动本地服务：');
+    execLine("sys", "1. 在本目录执行  node server.js");
+    execLine("sys", "2. 浏览器访问  http://localhost:8080");
+    setExecStatus("未连接服务", "err");
+    return;
+  }
+  try {
+    const ws = await ensureWs();
+    if (!portSel.value) {
+      setExecStatus("扫描中…");
+      ws.send(JSON.stringify({ type: "scan" }));
+    }
+  } catch (e) {
+    setExecStatus(e.message, "err");
+    toast(e.message);
+  }
+});
+
+elBldCanvas.addEventListener("pointerdown", ev => {
+  if (ev.target !== elBldCanvas) return;
+  if (bld.sel || bld.linkFrom) {
+    bld.sel = null;
+    bld.linkFrom = null;
+    bldRender();
+  }
+});
+
+document.addEventListener("keydown", e => {
+  if (!document.body.classList.contains("builder-mode")) return;
+  const tag = (e.target.tagName || "").toUpperCase();
+  if (tag === "INPUT" || tag === "TEXTAREA") return;
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); bldDelete(); }
+  if (e.key === "Escape") { bldSetMode("select"); }
+});
+
+if (window.ResizeObserver) {
+  new ResizeObserver(() => {
+    if (document.body.classList.contains("builder-mode")) bldRenderEdges();
+  }).observe(elBldCanvas);
+}
+
+/* ============================================================
+   AI 生成：一句话 → 拓扑 + 配置
+   ============================================================ */
+const elAiMask = document.getElementById("aiMask");
+const elAiInput = document.getElementById("aiInput");
+const elAiOut = document.getElementById("aiOut");
+const elAiSum = document.getElementById("aiSum");
+const elAiGo = document.getElementById("aiGo");
+const elAiApply = document.getElementById("aiApply");
+const elAiModel = document.getElementById("aiModel");
+
+const AI_CHIPS = [
+  "两台 PC 经 S5700 接 AR2220，AR 做网关和 NAT 出口，PC 走 DHCP",
+  "三层交换机划分 VLAN 10/20，Vlanif 做网关，和路由器跑 OSPF",
+  "两台路由器 VRRP 网关冗余 + 链路聚合互连",
+  "USG6000V 划分 trust/untrust，放行内网访问外网并做源 NAT",
+  "AC6605 带两个 AP 组 WLAN，SSID test-wifi，WPA2 密码"
+];
+
+let aiRaw = "";
+let aiPlan = null;
+let aiBusy = false;
+let aiUpload = null;   // { kind:"image"|"text", name, dataUrl?, text?, size }
+let aiVisionModel = "";
+
+/* ---------- 上传：报告 / 拓扑截图 ---------- */
+async function inflateRawBytes(u8) {
+  if (typeof DecompressionStream === "undefined") {
+    throw new Error("当前浏览器不支持解压 docx，请另存为 .txt 再上传");
+  }
+  const ds = new DecompressionStream("deflate-raw");
+  const stream = new Blob([u8]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+// 只解 zip 中央目录，够读 word/document.xml
+async function unzipEntries(u8) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let eocd = -1;
+  const floor = Math.max(0, u8.length - 65558);
+  for (let i = u8.length - 22; i >= floor; i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("不是有效的 docx（找不到 zip 结构）");
+
+  const total = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const out = {};
+  for (let i = 0; i < total; i++) {
+    if (off + 46 > u8.length || dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true);
+    const csize = dv.getUint32(off + 20, true);
+    const nameLen = dv.getUint16(off + 28, true);
+    const extraLen = dv.getUint16(off + 30, true);
+    const cmtLen = dv.getUint16(off + 32, true);
+    const localOff = dv.getUint32(off + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(off + 46, off + 46 + nameLen));
+    if (localOff + 30 <= u8.length) {
+      const lNameLen = dv.getUint16(localOff + 26, true);
+      const lExtraLen = dv.getUint16(localOff + 28, true);
+      const start = localOff + 30 + lNameLen + lExtraLen;
+      out[name] = { method, data: u8.subarray(start, Math.min(u8.length, start + csize)) };
+    }
+    off += 46 + nameLen + extraLen + cmtLen;
+  }
+  return out;
+}
+
+async function docxToText(file) {
+  const u8 = new Uint8Array(await file.arrayBuffer());
+  const entries = await unzipEntries(u8);
+  const doc = entries["word/document.xml"];
+  if (!doc) throw new Error("docx 里找不到正文（word/document.xml）");
+  const raw = doc.method === 0 ? doc.data : await inflateRawBytes(doc.data);
+
+  let xml = new TextDecoder().decode(raw);
+  xml = xml.replace(/<w:tab[^>]*\/>/g, "\t").replace(/<w:br[^>]*\/>/g, "\n");
+  xml = xml.replace(/<\/w:p>/g, "\n").replace(/<\/w:tc>/g, "\t");
+  xml = xml.replace(/<[^>]+>/g, "");
+  return xml
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'").replace(/&amp;/g, "&")
+    .replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+async function readUpload(file) {
+  const name = file.name || "file";
+  const lower = name.toLowerCase();
+  const isImg = /^image\//.test(file.type) || /\.(png|jpe?g|webp|gif|bmp)$/.test(lower);
+
+  if (isImg) {
+    if (file.size > 4 * 1024 * 1024) throw new Error("图片超过 4MB，先裁掉无关部分或压缩再传");
+    const dataUrl = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = () => rej(new Error("读图片失败"));
+      r.readAsDataURL(file);
+    });
+    return { kind: "image", name, dataUrl, size: file.size };
+  }
+
+  if (/\.docx$/.test(lower)) {
+    const text = await docxToText(file);
+    if (!text.trim()) throw new Error("docx 里没读到文字，可能是扫描件或图片版");
+    return { kind: "text", name, text, size: file.size };
+  }
+
+  if (/\.(txt|md|cfg|log|conf)$/.test(lower)) {
+    const text = await file.text();
+    if (!text.trim()) throw new Error("文件是空的");
+    return { kind: "text", name, text, size: file.size };
+  }
+
+  const ext = lower.split(".").pop() || "该";
+  throw new Error("暂不支持 " + ext + " 格式。请转成 .txt / .docx，或直接截一张拓扑图");
+}
+
+function fmtSize(n) {
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(0) + " KB";
+  return (n / 1024 / 1024).toFixed(1) + " MB";
+}
+
+function renderUploadTag() {
+  const el = document.getElementById("aiFileTag");
+  if (!aiUpload) { el.className = "ai-file"; el.innerHTML = ""; return; }
+  const thumb = aiUpload.kind === "image"
+    ? '<img src="' + aiUpload.dataUrl + '" alt="">'
+    : '<svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:var(--accent);fill:none;stroke-width:1.7;flex:none"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+  const info = aiUpload.kind === "image"
+    ? "拓扑截图 · 走视觉模型"
+    : "已提取 " + aiUpload.text.length + " 字";
+  el.className = "ai-file show";
+  el.innerHTML = thumb +
+    '<span class="nm">' + xmlEsc(aiUpload.name) + '</span>' +
+    '<span class="sz">' + info + '</span>' +
+    '<button class="rm" id="aiUpRm" title="移除">×</button>';
+  const rm = document.getElementById("aiUpRm");
+  if (rm) rm.addEventListener("click", () => { aiUpload = null; renderUploadTag(); });
+}
+
+document.getElementById("aiUpBtn").addEventListener("click", () => {
+  document.getElementById("aiFile").click();
+});
+
+document.getElementById("aiFile").addEventListener("change", async ev => {
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = "";
+  if (!f) return;
+  const btn = document.getElementById("aiUpBtn");
+  btn.disabled = true;
+  btn.textContent = "读取中…";
+  try {
+    aiUpload = await readUpload(f);
+    renderUploadTag();
+    elAiSum.classList.remove("show");
+    elAiApply.style.display = "none";
+    toast(aiUpload.kind === "image" ? "已读取截图，点「生成」开始识别" : "已提取文字，点「生成」开始");
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "上传报告 / 拓扑图";
+  }
+});
+
+document.getElementById("aiChips").innerHTML = AI_CHIPS
+  .map((t, i) => '<button class="ai-chip" data-i="' + i + '">' + xmlEsc(t) + "</button>")
+  .join("");
+
+document.getElementById("aiChips").addEventListener("click", e => {
+  const b = e.target.closest(".ai-chip");
+  if (!b) return;
+  elAiInput.value = AI_CHIPS[+b.dataset.i];
+  elAiInput.focus();
+});
+
+function aiShow(text, isErr) {
+  elAiOut.classList.add("show");
+  elAiOut.innerHTML = isErr
+    ? '<span class="ai-err">' + xmlEsc(text) + "</span>"
+    : xmlEsc(text);
+  elAiOut.scrollTop = elAiOut.scrollHeight;
+}
+
+function aiReset() {
+  aiRaw = "";
+  aiPlan = null;
+  aiUpload = null;
+  renderUploadTag();
+  elAiOut.classList.remove("show");
+  elAiOut.textContent = "";
+  elAiSum.classList.remove("show");
+  elAiSum.innerHTML = "";
+  elAiApply.style.display = "none";
+  elAiGo.style.display = "";
+  elAiGo.disabled = false;
+  elAiGo.textContent = "生成";
+  aiBusy = false;
+}
+
+async function aiOpen() {
+  elAiMask.classList.add("open");
+  aiReset();
+  elAiModel.textContent = "";
+
+  if (!servedByServer()) {
+    aiShow("AI 生成需要本地服务：先执行 node server.js，再访问 http://localhost:8080", true);
+    elAiGo.disabled = true;
+    return;
+  }
+
+  try {
+    const r = await fetch("/api/ai/status");
+    const s = await r.json();
+    elAiModel.textContent = s.configured ? s.model + " · " + s.keyMask : "";
+    aiVisionModel = s.visionModel || "";
+    if (!s.configured) {
+      aiShow(
+        "还没有配置模型接口。点右上角齿轮，填三项即可：\n\n" +
+        "· 接口地址   https://api.deepseek.com\n" +
+        "· 模型       deepseek-chat\n" +
+        "· API Key    sk-...（DeepSeek 控制台获取）\n\n" +
+        "保存后自动生效，不用重启服务。", true);
+      elAiGo.disabled = true;
+      aiCfgOpen(true);
+    }
+  } catch (e) {
+    aiShow("读取服务状态失败：" + e.message, true);
+  }
+}
+
+/* ---------- 模型接口配置 ---------- */
+const elAiCfg = document.getElementById("aiCfg");
+const elCfgBase = document.getElementById("cfgBase");
+const elCfgModel = document.getElementById("cfgModel");
+const elCfgKey = document.getElementById("cfgKey");
+const elCfgVision = document.getElementById("cfgVision");
+const elCfgMsg = document.getElementById("cfgMsg");
+
+function cfgMsg(text, kind) {
+  elCfgMsg.textContent = text;
+  elCfgMsg.className = "ai-cfg-msg" + (kind ? " " + kind : "");
+}
+
+async function aiCfgLoad() {
+  try {
+    const r = await fetch("/api/ai/status");
+    const s = await r.json();
+    elCfgBase.value = s.baseUrl || "";
+    elCfgModel.value = s.model || "";
+    elCfgKey.value = "";
+    elCfgKey.placeholder = s.configured ? "已配置 " + s.keyMask + "，留空不修改" : "sk-...";
+    elCfgVision.value = s.visionModel || "";
+    if (s.fromEnv) cfgMsg("当前 key 来自环境变量 AI_API_KEY，页面修改不会覆盖它", "err");
+    else if (s.configured) cfgMsg("已配置 " + s.keyMask, "ok");
+    else cfgMsg("尚未配置", "");
+  } catch (e) {
+    cfgMsg("读取配置失败：" + e.message, "err");
+  }
+}
+
+function aiCfgOpen(force) {
+  const open = force === true ? true : !elAiCfg.classList.contains("open");
+  elAiCfg.classList.toggle("open", open);
+  document.getElementById("aiCfgBtn").classList.toggle("on", open);
+  if (open) aiCfgLoad();
+}
+
+document.getElementById("aiCfgBtn").addEventListener("click", () => aiCfgOpen());
+
+document.getElementById("cfgSave").addEventListener("click", async () => {
+  const baseUrl = elCfgBase.value.trim();
+  const model = elCfgModel.value.trim();
+  const apiKey = elCfgKey.value.trim();
+  if (!baseUrl || !/^https?:\/\//i.test(baseUrl)) { cfgMsg("接口地址要以 http:// 或 https:// 开头", "err"); return; }
+  if (!model) { cfgMsg("模型名不能为空", "err"); return; }
+
+  const btn = document.getElementById("cfgSave");
+  btn.disabled = true;
+  cfgMsg("保存中…", "");
+  try {
+    const r = await fetch("/api/ai/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ baseUrl, model, apiKey, visionModel: elCfgVision.value.trim() })
+    });
+    const j = await r.json();
+    if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
+    elCfgKey.value = "";
+    elCfgKey.placeholder = "已配置 " + j.keyMask + "，留空不修改";
+    elAiModel.textContent = j.model + " · " + j.keyMask;
+    aiVisionModel = j.visionModel || "";
+    elAiGo.disabled = false;
+    elAiSum.classList.remove("show");
+    elAiOut.classList.remove("show");
+    cfgMsg("已保存，可以开始生成", "ok");
+    toast("模型配置已保存");
+  } catch (e) {
+    cfgMsg("保存失败：" + e.message, "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("cfgTest").addEventListener("click", async () => {
+  const btn = document.getElementById("cfgTest");
+  btn.disabled = true;
+  cfgMsg("测试中…", "");
+  try {
+    const r = await fetch("/api/ai/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        baseUrl: elCfgBase.value.trim(),
+        model: elCfgModel.value.trim(),
+        apiKey: elCfgKey.value.trim()
+      })
+    });
+    const j = await r.json();
+    if (j.ok) cfgMsg("连通正常，模型 " + (j.model || elCfgModel.value), "ok");
+    else cfgMsg("失败：" + j.error, "err");
+  } catch (e) {
+    cfgMsg("请求失败：" + e.message, "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function aiClose() {
+  elAiMask.classList.remove("open");
+}
+
+function parsePlan(raw) {
+  let s = String(raw).trim();
+  // 去掉 markdown 围栏
+  s = s.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+  const tryParse = t => { try { return JSON.parse(t); } catch (e) { return null; } };
+
+  let obj = tryParse(s);
+  if (obj) return obj;
+
+  // 从第一个 { 到最后一个 } 截取（模型偶尔会前后加话）
+  const a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if (a >= 0 && b > a) {
+    obj = tryParse(s.slice(a, b + 1));
+    if (obj) return obj;
+  }
+  throw new Error("返回内容不是合法 JSON（可能是输出被截断），简化一下需求再试");
+}
+
+function checkPlan(plan) {
+  const errors = [], warns = [];
+  if (!plan || typeof plan !== "object") {
+    errors.push("返回内容不是对象");
+    return { errors, warns };
+  }
+
+  const devs = Array.isArray(plan.devices) ? plan.devices : [];
+  const links = Array.isArray(plan.links) ? plan.links : [];
+  if (!devs.length) errors.push("没有识别到任何设备");
+  if (!links.length) warns.push("没有识别到任何连线");
+
+  const byName = {};
+  devs.forEach((d, i) => {
+    const nm = String(d.name || "").trim();
+    const tag = nm || "第 " + (i + 1) + " 台设备";
+    if (!nm) errors.push(tag + " 没有名字");
+    else if (byName[nm]) errors.push("设备名重复：" + nm);
+    else byName[nm] = d;
+    if (!PORT_SPEC[d.model]) errors.push(tag + " 的型号 " + d.model + " 不支持");
+  });
+
+  const usedPort = {};
+  links.forEach(l => {
+    const a = String(l.a || ""), b = String(l.b || "");
+    const pa = String(l.pa || ""), pb = String(l.pb || "");
+    if (!byName[a] || !byName[b]) {
+      errors.push("连线引用了不存在的设备：" + a + " ↔ " + b);
+      return;
+    }
+    // 端口留空是允许的（截图识别不到端口），落地时自动分配
+    if (pa) {
+      const da = byName[a];
+      if (PORT_SPEC[da.model] && !bldPorts(da.model).includes(pa)) {
+        errors.push(a + "（" + da.model + "）没有端口 " + pa);
+      }
+    }
+    if (pb) {
+      const db = byName[b];
+      if (PORT_SPEC[db.model] && !bldPorts(db.model).includes(pb)) {
+        errors.push(b + "（" + db.model + "）没有端口 " + pb);
+      }
+    }
+    if (pa) {
+      const k = a + "|" + pa;
+      if (usedPort[k]) warns.push(a + " 的 " + pa + " 被连了多条线");
+      usedPort[k] = true;
+    }
+    if (pb) {
+      const k = b + "|" + pb;
+      if (usedPort[k]) warns.push(b + " 的 " + pb + " 被连了多条线");
+      usedPort[k] = true;
+    }
+  });
+
+  devs.forEach(d => {
+    const cfg = String(d.config || "");
+    const nm = String(d.name || "");
+    cfg.split("\n").forEach(line => {
+      const c = line.trim();
+      if (/^(reset\s+saved-configuration|reboot|format\s|delete\s+\/force)/i.test(c)) {
+        errors.push(nm + " 的配置含危险命令：" + c);
+      }
+    });
+    const isHost = isTermModel(d.model);
+    if (cfg.trim() && !isHost && !/^\s*system-view/m.test(cfg)) {
+      warns.push(nm + " 的配置没有以 system-view 开头");
+    }
+    if (d.ip && !/^(\d{1,3}\.){3}\d{1,3}$/.test(String(d.ip).trim())) {
+      warns.push(nm + " 的 IP 格式看着不对：" + d.ip);
+    }
+  });
+
+  return { errors, warns };
+}
+
+function guessGw(ip) {
+  const m = String(ip || "").match(/^(\d+)\.(\d+)\.(\d+)\.\d+$/);
+  return m ? m[1] + "." + m[2] + "." + m[3] + ".1" : "";
+}
+
+function renderPlanSum(plan, chk) {
+  const devs = Array.isArray(plan.devices) ? plan.devices : [];
+  const links = Array.isArray(plan.links) ? plan.links : [];
+  const cmds = devs.reduce((n, d) => n + String(d.config || "").split("\n").filter(l => l.trim()).length, 0);
+
+  let html =
+    '<div class="ai-sum-h">' + xmlEsc(plan.title || "未命名实验") + "</div>" +
+    '<div class="ai-sum-d">' + xmlEsc(plan.desc || "") + "</div>" +
+    '<div class="ai-sum-k">' +
+      "<span>设备 <b>" + devs.length + "</b></span>" +
+      "<span>连线 <b>" + links.length + "</b></span>" +
+      "<span>命令 <b>" + cmds + "</b></span>" +
+    "</div>";
+
+  if (chk.errors.length) {
+    html += '<ul class="ai-list err">' + chk.errors.map(e => "<li>" + xmlEsc(e) + "</li>").join("") + "</ul>";
+  }
+  if (chk.warns.length) {
+    html += '<ul class="ai-list warn">' + chk.warns.map(e => "<li>" + xmlEsc(e) + "</li>").join("") + "</ul>";
+  }
+  if (!chk.errors.length) {
+    html += '<ul class="ai-list">' +
+      devs.map(d => "<li>" + xmlEsc(d.name) + " · " + xmlEsc(d.model) +
+        (d.role ? " · " + xmlEsc(d.role) : "") +
+        (String(d.config || "").trim() ? " · " + String(d.config).trim().split("\n").length + " 行配置" : "") +
+        "</li>").join("") +
+      "</ul>";
+  }
+
+  elAiSum.innerHTML = html;
+  elAiSum.classList.add("show");
+}
+
+async function aiGenerate() {
+  if (aiBusy) return;
+  const prompt = elAiInput.value.trim();
+  if (!prompt && !aiUpload) { toast("先写一句需求，或上传报告/拓扑图"); elAiInput.focus(); return; }
+  if (aiUpload && aiUpload.kind === "image" && !aiVisionModel) {
+    toast("识别图片需要视觉模型，点齿轮填一个（如 qwen-vl-max）");
+    aiCfgOpen(true);
+    return;
+  }
+
+  aiBusy = true;
+  aiRaw = "";
+  aiPlan = null;
+  elAiSum.classList.remove("show");
+  elAiApply.style.display = "none";
+  elAiGo.disabled = true;
+  elAiGo.textContent = "生成中…";
+  elAiOut.classList.add("show");
+  elAiOut.textContent = aiUpload && aiUpload.kind === "image"
+    ? "正在识别拓扑图…"
+    : "正在请求模型…";
+
+  let lastPaint = 0;
+  const paint = () => {
+    const now = Date.now();
+    if (now - lastPaint < 90) return;
+    lastPaint = now;
+    const tail = aiRaw.length > 900 ? "…" + aiRaw.slice(-900) : aiRaw;
+    elAiOut.textContent = tail.replace(/\\n/g, "\n").replace(/\\"/g, '"');
+    elAiOut.scrollTop = elAiOut.scrollHeight;
+  };
+
+  try {
+    const body = { prompt };
+    if (aiUpload) {
+      if (aiUpload.kind === "image") body.image = aiUpload.dataUrl;
+      else body.doc = aiUpload.text.slice(0, 12000);
+    }
+    const resp = await fetch("/api/ai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+
+    if (!resp.ok) {
+      let msg = "HTTP " + resp.status;
+      try { msg = (await resp.json()).error || msg; } catch (e) {}
+      throw new Error(msg);
+    }
+
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        let m;
+        try { m = JSON.parse(line.slice(5).trim()); } catch (e) { continue; }
+        if (m.error) throw new Error(m.error);
+        if (m.d) { aiRaw += m.d; paint(); }
+      }
+    }
+
+    if (!aiRaw.trim()) throw new Error("模型没有返回内容");
+
+    const plan = parsePlan(aiRaw);
+    const chk = checkPlan(plan);
+    aiPlan = chk.errors.length ? null : plan;
+
+    elAiOut.classList.remove("show");
+    renderPlanSum(plan, chk);
+
+    if (chk.errors.length) {
+      elAiGo.textContent = "重新生成";
+      elAiGo.disabled = false;
+      toast("生成结果有问题，看下面的清单");
+    } else {
+      elAiGo.style.display = "none";
+      elAiApply.style.display = "";
+      toast("生成完成，点「应用到画布」");
+    }
+  } catch (e) {
+    aiShow("生成失败：" + e.message, true);
+    elAiGo.textContent = "重试";
+    elAiGo.disabled = false;
+  } finally {
+    aiBusy = false;
+  }
+}
+
+function planLayout(devs, links) {
+  const adj = {};
+  devs.forEach(d => { adj[d.name] = []; });
+  links.forEach(l => {
+    if (adj[l.a] && adj[l.b]) { adj[l.a].push(l.b); adj[l.b].push(l.a); }
+  });
+
+  // 从"边缘"起排：度数小的优先，同度数时出口设备（AR/USG）排在最左
+  const rank = m => (/^(AR|USG)/.test(m) ? 0 : /^(S\d|AC)/.test(m) ? 1 : 2);
+  const start = devs.slice().sort((a, b) => {
+    const d = adj[a.name].length - adj[b.name].length;
+    return d !== 0 ? d : rank(a.model) - rank(b.model);
+  })[0];
+  const seen = new Set([start.name]);
+  const layers = [];
+  let cur = [start.name];
+  while (cur.length) {
+    layers.push(cur);
+    const next = [];
+    cur.forEach(n => (adj[n] || []).forEach(m => {
+      if (!seen.has(m)) { seen.add(m); next.push(m); }
+    }));
+    cur = next;
+  }
+  const rest = devs.filter(d => !seen.has(d.name)).map(d => d.name);
+  if (rest.length) layers.push(rest);
+  return layers;
+}
+
+function applyPlan(plan) {
+  const devs = plan.devices;
+  const links = plan.links || [];
+  const W = elBldCanvas.clientWidth || 900;
+  const H = elBldCanvas.clientHeight || 560;
+  const layers = planLayout(devs, links);
+
+  const cols = layers.length;
+  const gapX = cols > 1 ? Math.min(250, (W - 210) / (cols - 1)) : 0;
+  const x0 = (W - gapX * (cols - 1)) / 2;
+  const pos = {};
+
+  layers.forEach((names, ci) => {
+    const x = x0 + gapX * ci;
+    const gapY = names.length > 1 ? Math.min(150, (H - 150) / (names.length - 1)) : 0;
+    const y0 = Math.max(70, (H - gapY * (names.length - 1)) / 2);
+    names.forEach((nm, ri) => {
+      pos[nm] = { x: Math.round(x), y: Math.round(y0 + gapY * ri) };
+    });
+  });
+
+  bld.nodes = devs.map((d, i) => {
+    const ip = String(d.ip || "").trim();
+    return {
+      id: "ai" + (i + 1),
+      name: String(d.name).trim(),
+      model: d.model,
+      x: pos[d.name] ? pos[d.name].x : 120,
+      y: pos[d.name] ? pos[d.name].y : 120,
+      ip,
+      mask: "255.255.255.0",
+      gw: ip ? guessGw(ip) : "",
+      ifIp: {},
+      aiConfig: String(d.config || "").trim()
+    };
+  });
+
+  const idOf = {};
+  bld.nodes.forEach(n => { idOf[n.name] = n.id; });
+
+  // 端口留空（截图识别不到）时按空闲端口自动补，冲突则跳过这条线
+  const taken = {};
+  const freePortOf = dev => {
+    const used = taken[dev.id] || {};
+    return bldPorts(dev.model).find(p => !used[p]) || null;
+  };
+  const claim = (dev, p) => {
+    taken[dev.id] = taken[dev.id] || {};
+    taken[dev.id][p] = true;
+  };
+
+  bld.edges = [];
+  const autoFilled = [];
+  links.filter(l => idOf[l.a] && idOf[l.b]).forEach(l => {
+    const da = bldNode(idOf[l.a]), db = bldNode(idOf[l.b]);
+    if (!da || !db) return;
+    let pa = String(l.pa || ""), pb = String(l.pb || "");
+    if (!pa) { pa = freePortOf(da); if (pa) { claim(da, pa); autoFilled.push(da.name + ":" + pa); } }
+    else claim(da, pa);
+    if (!pb) { pb = freePortOf(db); if (pb) { claim(db, pb); autoFilled.push(db.name + ":" + pb); } }
+    else claim(db, pb);
+    if (!pa || !pb) return;   // 端口耗尽，这条线放弃
+    bld.edges.push({ a: da.id, pa, b: db.id, pb });
+  });
+
+  bld.sel = bld.nodes[0] ? bld.nodes[0].id : null;
+  bld.seq = bld.nodes.length + 1;
+  bldRender();
+  bldSave();
+  if (autoFilled.length) {
+    toast("已自动分配 " + autoFilled.length + " 个端口：" + autoFilled.slice(0, 3).join(" ") +
+      (autoFilled.length > 3 ? " …" : ""));
+  }
+}
+
+function aiApplyToCanvas() {
+  if (!aiPlan) return;
+  if (!document.body.classList.contains("builder-mode")) bldOpen();
+  if (bld.nodes.length && !confirm("画布上已有 " + bld.nodes.length + " 台设备，应用后会覆盖，继续？")) return;
+
+  const plan = aiPlan;
+  requestAnimationFrame(() => {
+    applyPlan(plan);
+    aiClose();
+    toast("已应用到画布：" + plan.devices.length + " 台设备");
+  });
+}
+
+document.getElementById("aiOpenBtn").addEventListener("click", aiOpen);
+document.getElementById("aiClose").addEventListener("click", aiClose);
+document.getElementById("aiCancel").addEventListener("click", aiClose);
+elAiGo.addEventListener("click", aiGenerate);
+elAiApply.addEventListener("click", aiApplyToCanvas);
+elAiMask.addEventListener("click", e => { if (e.target === elAiMask) aiClose(); });
+
+elAiInput.addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); aiGenerate(); }
+});
+
+/* ============================================================
+   启动
+   ============================================================ */
+loadState();
+applyTheme();
+document.getElementById("cmtToggle").checked = state.comments;
+renderAll();
+renderDevLib();
+bldLoad();
+</script>
+</body>
+</html>

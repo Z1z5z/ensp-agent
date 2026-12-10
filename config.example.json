@@ -1,0 +1,10 @@
+{
+  "_说明": "复制本文件为 config.json 后填写。config.json 不会被网页读取（服务端已拦截），key 只留在本机。",
+  "ai": {
+    "baseUrl": "https://api.deepseek.com",
+    "model": "deepseek-chat",
+    "apiKey": "",
+    "temperature": 0.2,
+    "maxTokens": 8000
+  }
+}

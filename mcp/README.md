@@ -1,0 +1,99 @@
+# eNSP Script Writer — MCP 服务
+
+把网页版的能力接进 WorkBuddy / Claude Desktop 等支持 MCP 的客户端。
+**纯增量目录**：不修改上级的 `index.html`、`server.js`、`ai.js`，网页项目照旧独立运行。
+
+生成逻辑是**从 `index.html` 里实时解析并复用的**，所以网页端改了场景或规则，MCP 端自动同步，不会出现两份实现不一致。
+
+## 它提供什么
+
+| 工具 | 作用 |
+|---|---|
+| `list_scenarios` | 列出 13 个内置实验场景，可按关键词过滤 |
+| `get_scenario` | 看某场景的参数、设备清单，可选返回完整脚本 |
+| `list_devices` | 14 种设备型号 + 各自端口 |
+| `generate_config` | 按场景生成 VRP 配置（可只取单台设备） |
+| `generate_topo` | 按场景生成 eNSP 可打开的 `.topo` |
+| `build_topology` | 自由搭拓扑：给设备和连线，自动分配端口、规划网段、生成全部配置、导出 `.topo` |
+| `plan_subnets` | 只做网段与接口地址规划 |
+| `scan_devices` | 扫本机 2000-2099，看哪些设备已开机 |
+| `execute_script` | 把命令下发到一台设备，返回真实回显 |
+| `deploy_topology` | 多台设备一次性下发 |
+
+## 接入 WorkBuddy
+
+已经写进 `~/.workbuddy-ai/mcp.json`：
+
+```json
+{
+  "mcpServers": {
+    "ensp-script-writer": {
+      "command": "C:/Users/Zzz/.workbuddy-ai/binaries/node/versions/22.23.4-6/node.exe",
+      "args": ["C:/Users/Zzz/WorkBuddy AI/2026-12-10-10-22-47/ensp-agent/mcp/server.js"],
+      "env": { "NODE_OPTIONS": "--no-warnings" }
+    }
+  }
+}
+```
+
+配置写好后**不会自动生效**：到「连接器管理」页面右上角的自定义连接器入口，找到 `ensp-script-writer` 点「信任」，然后**新开一个会话**才加载。
+
+接入 Claude Desktop 就把同样的片段放进它的 `claude_desktop_config.json`。
+
+## 典型用法
+
+一句话搭一个实验环境：
+
+> 用 AR2220 做出口，下挂一台 S5700，交换机接两台 PC，自动规划网段并导出拓扑
+
+对应动作是 `build_topology`，返回端口分配表、网段、每台设备的配置，外加一个 `.topo` 路径。打开 eNSP 载入即可，PC 的 IP 已经在启动参数里了。
+
+跑起来之后下发配置：
+
+```
+scan_devices                    → 找到 2000、2001、2002
+execute_script(port=2000, commands=[...R1 的配置...])
+```
+
+或者一次搞定：
+
+```
+deploy_topology(topo_file=".../out/xxx.topo", plan=[
+  {device:"R1", commands:[...]},
+  {device:"SW1", commands:[...]}
+])
+```
+
+## 生成的文件
+
+都在 `ensp-agent/out/`：
+
+- `*-*.topo` — 拓扑文件，eNSP「文件 → 打开」
+- `*-config.txt` — 每台设备的配置
+
+`.topo` 写的是 UTF-8 无 BOM + CRLF，跟 eNSP 自己存的格式一致。
+
+## 已知限制
+
+- **集线器（Hub）** 的 `.topo` 槽位写法（`interfacename="E" count="4"`）没有真实样本可对照，其余型号都已比对过本机真实 `.topo`。如果 eNSP 打开时提示设备异常，把 Hub 换成 S3700 即可。
+- **`execute_script` 需要设备已开机**（eNSP 里显示绿色）。设备没起来时端口不会监听，会直接报连接失败。
+- 部分 Windows 机器的 Hyper-V 会保留 2000 段端口，此时 eNSP 的 console 映射也会受影响，属于系统层面问题，不是本工具的问题。
+- 网页端的「上传实验报告/截图自动出拓扑」依赖视觉模型，MCP 端没有这个入口，需要 AI 能力请用网页版。
+
+## 自检
+
+```bash
+node mcp/extract.js     # 检查能否从 index.html 提取到生成器
+```
+
+输出形如：
+
+```
+场景数: 13
+场景: vlan-l3, single-arm, static-route, ...
+型号数: 14
+首个场景设备: SW1(S5700)
+topo 长度: 3001 字节，含 dev: 3
+```
+
+如果这里报「提取失败，缺少 XXX」，说明 `index.html` 里对应声明被改名或删了，需要同步 `extract.js` 的提取列表。
