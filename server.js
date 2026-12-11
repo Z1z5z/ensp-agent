@@ -430,6 +430,29 @@ class Client {
         this.busy = false;
         break;
       }
+      case "probe": {
+        // 只读探测：临时连一台设备跑一条命令，把原始回显返回，不影响当前会话
+        const port = Number(msg.port);
+        if (!port) {
+          this.send({ type: "probe_result", port: 0, ok: false, output: "端口无效" });
+          return;
+        }
+        let s = null;
+        try {
+          s = new DeviceSession(port);
+          await s.connect();
+          s.buf = "";
+          s.sock.write("\r\n");
+          await s.waitPrompt(2500);
+          const r = await s.exec(msg.command || "display ip interface brief");
+          this.send({ type: "probe_result", port, ok: true, output: r.text });
+        } catch (e) {
+          this.send({ type: "probe_result", port, ok: false, output: e.message });
+        } finally {
+          if (s) s.close();
+        }
+        break;
+      }
       case "disconnect": {
         if (this.session) { this.session.close(); this.session = null; }
         this.send({ type: "disconnected" });

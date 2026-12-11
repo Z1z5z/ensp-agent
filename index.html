@@ -513,6 +513,35 @@ body.builder-mode .builder{display:grid}
 .ip-ep .ip-addr.dim{color:var(--muted);font-weight:400}
 .ip-arrow{color:var(--muted);opacity:.6;flex:none}
 .ip-empty{font-size:11px;color:var(--muted);padding:10px 2px;line-height:1.6}
+
+/* 地址一览 */
+.addr-panel{width:min(860px,100%)}
+.addr-body{padding:0}
+.addr-tb{
+  width:100%;border-collapse:collapse;font-size:11.5px;
+}
+.addr-tb th{
+  position:sticky;top:0;z-index:1;text-align:left;font-weight:600;font-size:11px;
+  color:var(--muted);background:var(--panel-2);
+  padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap;
+}
+.addr-tb td{
+  padding:6px 10px;border-bottom:1px solid var(--border);vertical-align:top;
+}
+.addr-tb tr:last-child td{border-bottom:none}
+.addr-tb tr:hover td{background:var(--panel-2)}
+.addr-tb td.mono{font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
+.addr-tb tr.dim td{color:var(--muted)}
+
+/* 标注切换 */
+.bld-label-sel{
+  font:inherit;font-size:11.5px;padding:4px 6px;border-radius:7px;
+  border:1px solid var(--border);background:var(--panel);color:var(--fg);
+  cursor:pointer;outline:none;
+}
+.bld-label-sel:focus{border-color:var(--accent)}
+
+
 .ip-foot{
   display:flex;align-items:center;gap:8px;padding:11px 16px;flex:none;
   border-top:1px solid var(--border);background:var(--panel-2);
@@ -737,6 +766,14 @@ body.builder-mode .builder{display:grid}
       <button class="btn sm" id="bldLinkBtn">连线</button>
       <button class="btn sm" id="bldIpBtn">IP 规划</button>
       <button class="btn sm" id="bldReadBtn" title="读取已有的 .topo 文件，还原设备与连线">读取 .topo</button>
+      <button class="btn sm" id="bldAddrBtn" title="连到设备上读每个接口的 IP 地址">读取地址</button>
+      <button class="btn sm" id="bldAddrViewBtn" title="查看每台设备每个接口的地址">地址一览</button>
+      <select class="bld-label-sel" id="bldLabelSel" title="连线标注显示什么">
+        <option value="port">标注：端口</option>
+        <option value="ip">标注：IP</option>
+        <option value="both">标注：端口+IP</option>
+        <option value="off">标注：隐藏</option>
+      </select>
       <button class="btn sm" id="bldDelBtn">删除选中</button>
       <button class="btn sm" id="bldClearBtn">清空</button>
       <input type="file" id="bldTopoFile" accept=".topo,.xml" hidden>
@@ -811,6 +848,25 @@ body.builder-mode .builder{display:grid}
 </div>
 
 <div class="toast" id="toast"></div>
+
+<div class="ai-mask" id="addrMask">
+  <div class="ip-panel addr-panel">
+    <div class="ai-head">
+      <svg viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h12"/><circle cx="19" cy="17" r="2.5"/></svg>
+      <span class="ai-title">地址一览</span>
+      <span class="ai-model" id="addrNote">每台设备每个接口的 IP</span>
+      <button class="exec-close" id="addrClose" title="关闭">×</button>
+    </div>
+    <div class="ip-body">
+      <div class="addr-body" id="addrBody"></div>
+    </div>
+    <div class="ip-foot">
+      <span class="ip-note">设备接口地址从设备实时读取；终端地址来自 .topo 启动参数</span>
+      <button class="btn" id="addrCopy">复制表格</button>
+      <button class="btn primary" id="addrOk">知道了</button>
+    </div>
+  </div>
+</div>
 
 <div class="ai-mask" id="aiMask">
   <div class="ai-panel">
@@ -2665,7 +2721,255 @@ function importTopo(text, fileName) {
   return true;
 }
 
-// 读取文件：按 UTF-8 读，失败再退回 GBK（老 eNSP 偶尔存成 ANSI）
+// 读取文件：按 UTF-8 读，失败再退回 GBK（老 eNSP 偶尔存成 ANSI）/* ---------- 读取设备接口地址 ---------- */
+
+// "GigabitEthernet0/0/0" -> "GE0/0/0"；"Ethernet0/0/1" -> "E0/0/1"
+function ifaceToPort(iface) {
+  const s = String(iface || "").trim();
+  if (/^GigabitEthernet/i.test(s)) return "GE" + s.replace(/^GigabitEthernet/i, "");
+  if (/^Ethernet/i.test(s)) return "E" + s.replace(/^Ethernet/i, "");
+  return s;                       // Vlanif10 / LoopBack0 / NULL0 原样保留
+}
+
+/**
+ * 解析 display ip interface brief
+ *   Interface            IP Address/Mask   Physical  Protocol
+ *   GigabitEthernet0/0/0 192.168.1.1/24    up        up
+ * 未配地址的 unassigned 行会被跳过。
+ */
+function parseIpBrief(text) {
+  const out = [];
+  String(text || "").split(/\r?\n/).forEach(line => {
+    const t = line.replace(/[\x00-\x08\x0B-\x1F]/g, "").trim();
+    if (!t) return;
+    if (/^Interface\s/i.test(t)) return;                        // 表头
+    if (/^----+\s*More\s*----+$/i.test(t)) return;
+    const m = /^(\S+)\s+(\d{1,3}(?:\.\d{1,3}){3})\s*\/\s*(\d{1,2})\s+(\S+)\s+(\S+)/.exec(t);
+    if (!m) return;
+    if (ipToInt(m[2]) == null) return;
+    out.push({
+      iface: m[1],
+      port: ifaceToPort(m[1]),
+      ip: m[2],
+      bits: +m[3],
+      mask: intToIp(+m[3] === 32 ? 0xFFFFFFFF : (0xFFFFFFFF << (32 - +m[3])) >>> 0),
+      phys: m[4],
+      proto: m[5]
+    });
+  });
+  return out;
+}
+
+// WS 上的 probe 请求 -> 回包，按端口配对
+const probeWaiters = new Map();
+
+function probeDevice(ws, port, command) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      probeWaiters.delete(port);
+      reject(new Error("读取超时（端口 " + port + "）"));
+    }, 25000);
+    probeWaiters.set(port, m => { clearTimeout(timer); resolve(m); });
+    ws.send(JSON.stringify({ type: "probe", port, command: command || "display ip interface brief" }));
+  });
+}
+
+/**
+ * 逐台连上去读接口地址，写进 node.ifIp。
+ * 终端没有命令行，地址本来就在 .topo 里，跳过。
+ */
+async function readInterfaceAddrs() {
+  if (!servedByServer()) {
+    toast("读取设备地址需要先启动本地服务：node server.js");
+    return;
+  }
+  const targets = bld.nodes.filter(n => bldComPorts()[n.id]);
+  if (!targets.length) {
+    toast("画布上没有可登录的设备（终端地址已在 .topo 里）");
+    return;
+  }
+
+  let ws;
+  try { ws = await ensureWs(); }
+  catch (e) { toast(e.message); return; }
+
+  const prevHint = elBldHint.textContent;
+  let okCount = 0, failCount = 0, ifCount = 0;
+  const failed = [];
+
+  for (let i = 0; i < targets.length; i++) {
+    const n = targets[i];
+    const port = bldComPorts()[n.id];
+    elBldHint.textContent = "读取地址 " + (i + 1) + "/" + targets.length + "：" + n.name + " …";
+
+    let res;
+    try {
+      res = await probeDevice(ws, port);
+    } catch (e) {
+      failCount++; failed.push(n.name); continue;
+    }
+
+    if (!res.ok) { failCount++; failed.push(n.name + "(" + res.output + ")"); continue; }
+
+    const rows = parseIpBrief(res.output);
+    if (!rows.length) { failCount++; failed.push(n.name + "(没读到地址)"); continue; }
+
+    // 只收物理接口和 Vlanif，NULL0/LoopBack 之类不往画布上塞
+    n.ifIp = n.ifIp || {};
+    rows.forEach(r => {
+      if (!/^(GE|E)\d|^Vlanif\d+$/i.test(r.port)) return;
+      n.ifIp[r.port] = r.ip + "/" + r.bits;
+      ifCount++;
+    });
+    okCount++;
+  }
+
+  elBldHint.textContent = prevHint;
+  bldSave();
+  bldRender();
+
+  const msg = [];
+  msg.push("读到 " + okCount + " 台设备、" + ifCount + " 个接口地址");
+  if (failCount) msg.push(failCount + " 台失败：" + failed.join("、"));
+  toast(msg.join("；"));
+
+  // 顺便按真实地址重建网段，再打开地址一览
+  const rebuilt = rebuildNetsFromIfIp();
+  addrOpen(rebuilt);
+}
+
+/**
+ * 用已读到的接口地址重建网段表：
+ * 同一网段里出现过的链路归到一个 net，VLAN 号尽量沿用 Vlanif 的编号。
+ */
+function rebuildNetsFromIfIp() {
+  const map = {};                 // cidr -> { id, cidr, vlan }
+  const cidrOf = {};              // nodeId|port -> cidr
+  const vlanOf = {};              // cidr -> vlan（从 VlanifN 推）
+
+  bld.nodes.forEach(n => {
+    const t = n.ifIp || {};
+    Object.keys(t).forEach(p => {
+      const v = parseIfIp(t[p]);
+      if (!v) return;
+      const net = netParse(v.ip + "/" + v.bits);
+      if (!net) return;
+      const cidr = intToIp(net.netAddr) + "/" + net.bits;
+      cidrOf[n.id + "|" + p] = cidr;
+      if (!map[cidr]) map[cidr] = { cidr, vlan: "" };
+      const vm = /^Vlanif(\d+)$/i.exec(p);
+      if (vm) vlanOf[cidr] = vm[1];
+    });
+  });
+
+  const cidrs = Object.keys(map);
+  if (!cidrs.length) return 0;
+
+  const nets = cidrs.map((cidr, i) => ({
+    id: "net" + (i + 1),
+    name: "",
+    cidr,
+    vlan: vlanOf[cidr] != null ? vlanOf[cidr] : String((i + 1) * 10)
+  }));
+  const byCidr = {};
+  nets.forEach(n => { byCidr[n.cidr] = n.id; });
+
+  bld.nets = nets;
+  bld.edges.forEach(e => {
+    const c = cidrOf[e.a + "|" + e.pa] || cidrOf[e.b + "|" + e.pb] || "";
+    e.net = byCidr[c] || "";
+  });
+
+  bldSave();
+  return nets.length;
+}
+
+/* ---------- 地址一览 ---------- */
+
+// 汇总每台设备每个接口的地址，来源优先级：设备实读 > .topo 终端参数
+function collectAddrRows() {
+  const rows = [];
+  bld.nodes.forEach(n => {
+    const isTerm = isTermModel(n.model) && n.model !== "AP4030";
+
+    if (isTerm) {
+      rows.push({
+        dev: n.name, model: n.model,
+        port: n.model === "AP4030" ? "-" : "E0/0/1",
+        ip: n.ip || "",
+        mask: n.ip ? (n.mask || "255.255.255.0") : "",
+        bits: n.ip ? (parseIfIp(n.ip + "/" + maskToBits(n.mask)) || {}).bits : null,
+        src: n.ip ? ".topo" : ""
+      });
+      return;
+    }
+
+    const t = n.ifIp || {};
+    const ports = Object.keys(t);
+    if (!ports.length) {
+      rows.push({ dev: n.name, model: n.model, port: "-", ip: "", mask: "", bits: null, src: "" });
+      return;
+    }
+    ports.sort().forEach(p => {
+      const v = parseIfIp(t[p]);
+      rows.push({
+        dev: n.name, model: n.model,
+        port: p,
+        ip: v ? v.ip : "",
+        mask: v ? v.mask : "",
+        bits: v ? v.bits : null,
+        src: "设备"
+      });
+    });
+  });
+  return rows;
+}
+
+function addrRender(netCount) {
+  const rows = collectAddrRows();
+  const withIp = rows.filter(r => r.ip).length;
+
+  elAddrNote.textContent = rows.length
+    ? withIp + " 个接口有地址" + (netCount ? "，重建 " + netCount + " 个网段" : "")
+    : "还没有地址";
+
+  if (!rows.length) {
+    elAddrBody.innerHTML = '<p class="ip-empty">画布上还没有设备。</p>';
+    return;
+  }
+
+  const netOf = ip => {
+    const v = parseIfIp(ip + "/" + 24);
+    const bits = v ? v.bits : 24;
+    const p = netParse(ip + "/" + bits);
+    return p ? intToIp(p.netAddr) + "/" + p.bits : "";
+  };
+
+  let html = '<table class="addr-tb"><thead><tr>' +
+    "<th>设备</th><th>型号</th><th>接口</th><th>IP 地址</th><th>掩码</th><th>网段</th><th>来源</th>" +
+    "</tr></thead><tbody>";
+
+  rows.forEach(r => {
+    const maskTxt = r.ip ? "/" + (r.bits != null ? r.bits : maskToBits(r.mask)) : "";
+    html += "<tr" + (r.ip ? "" : ' class="dim"') + ">" +
+      "<td><b>" + xmlEsc(r.dev) + "</b></td>" +
+      "<td>" + xmlEsc(r.model) + "</td>" +
+      "<td class='mono'>" + xmlEsc(r.port) + "</td>" +
+      "<td class='mono'>" + (r.ip ? xmlEsc(r.ip) : "—") + "</td>" +
+      "<td class='mono'>" + xmlEsc(maskTxt) + "</td>" +
+      "<td class='mono'>" + (r.ip ? xmlEsc(netOf(r.ip)) : "—") + "</td>" +
+      "<td>" + xmlEsc(r.src) + "</td>" +
+      "</tr>";
+  });
+  html += "</tbody></table>";
+  elAddrBody.innerHTML = html;
+}
+
+function addrOpen(netCount) {
+  addrRender(netCount || 0);
+  elAddrMask.classList.add("open");
+}
+
 async function readTopoFile(file) {
   const buf = await file.arrayBuffer();
   let text = "";
@@ -3333,6 +3637,11 @@ function handleWsMessage(m) {
       execRunning = false;
       if (connectResolve) { connectResolve(); connectResolve = null; }
       break;
+    case "probe_result": {
+      const w = probeWaiters.get(m.port);
+      if (w) { probeWaiters.delete(m.port); w(m); }
+      break;
+    }
   }
 }
 
@@ -3488,6 +3797,10 @@ const elBldSvg = document.getElementById("bldSvg");
 const elBldProps = document.getElementById("bldProps");
 const elBldHint = document.getElementById("bldHint");
 const elBldLinkBtn = document.getElementById("bldLinkBtn");
+const elBldLabelSel = document.getElementById("bldLabelSel");
+const elAddrMask = document.getElementById("addrMask");
+const elAddrBody = document.getElementById("addrBody");
+const elAddrNote = document.getElementById("addrNote");
 const bldOpenBtn = document.getElementById("bldOpenBtn");
 
 const bld = { nodes: [], edges: [], nets: [], mode: "select", sel: null, linkFrom: null, seq: 1 };
@@ -3520,11 +3833,27 @@ function bldNode(id) {
 
 // 与 generateTopoData 的分配顺序保持一致：可管理设备从 2000 起依次占用 com_port
 function bldComPorts() {
-  let cp = 2000;
   const map = {};
+  const used = new Set();
+
+  // 从 .topo 读进来的设备带着真实 com_port，优先用它，否则读地址会连到别的设备
   bld.nodes.forEach(n => {
     const prof = DEVICE_PROFILE[n.model] || DEVICE_PROFILE.PC;
-    map[n.id] = prof.com ? cp++ : 0;
+    if (!prof.com) { map[n.id] = 0; return; }
+    if (n.comPort > 0 && !used.has(n.comPort)) {
+      map[n.id] = n.comPort;
+      used.add(n.comPort);
+    }
+  });
+
+  // 其余按顺序补，跳过已被占用的端口
+  let cp = 2000;
+  bld.nodes.forEach(n => {
+    const prof = DEVICE_PROFILE[n.model] || DEVICE_PROFILE.PC;
+    if (!prof.com || map[n.id]) return;
+    while (used.has(cp)) cp++;
+    map[n.id] = cp;
+    used.add(cp);
   });
   return map;
 }
@@ -3537,7 +3866,22 @@ function bldUniqueName(model) {
 }
 
 function bldSubLabel(n) {
-  if (isTermModel(n.model) && n.model !== "AP4030" && n.ip) return n.model + " · " + n.ip;
+  const isTerm = isTermModel(n.model) && n.model !== "AP4030";
+  if (isTerm) return n.ip ? n.model + " · " + n.ip : n.model;
+
+  // 非终端：标注模式切到 IP / 端口+IP 时，副标题也带上第一个接口地址
+  if (bldLabelMode() !== "port") {
+    const t = n.ifIp || {};
+    const ports = Object.keys(t).sort((a, b) => {
+      // Vlanif 排前面，它是网关口，更能代表这台设备
+      const va = /^Vlanif/i.test(a) ? 0 : 1, vb = /^Vlanif/i.test(b) ? 0 : 1;
+      return va - vb || a.localeCompare(b);
+    });
+    for (const p of ports) {
+      const v = parseIfIp(t[p]);
+      if (v) return n.model + " · " + v.ip;
+    }
+  }
   return n.model;
 }
 
@@ -3625,14 +3969,31 @@ function bldRenderEdges() {
     });
   });
 
+  // 节点框的真实半宽/半高：名字长短会让框变宽，用固定值估会压字
+  const boxOf = {};
+  bld.nodes.forEach(n => {
+    const el = elBldCanvas.querySelector('.node[data-id="' + n.id + '"] .node-box');
+    boxOf[n.id] = {
+      hw: el ? Math.max(31, el.offsetWidth / 2) : 31,
+      hh: el ? Math.max(17, el.offsetHeight / 2) : 17
+    };
+  });
+
   // 每个标签离本端设备多远
   const labelT = {};
   Object.keys(dirOf).forEach(sid => {
     const arr = dirOf[sid];
     const many = arr.length >= 5;                 // 口少就统一贴边，不用错开
     if (many) arr.sort((p, q) => p.ang - q.ang);
+    const box = boxOf[sid] || { hw: 31, hh: 17 };
     arr.forEach((it, k) => {
-      const base = 43;                            // 节点框半宽 + 一点余量
+      // 射线与本端节点框的交点距离，再加一点余量
+      const vx = Math.cos(it.ang), vy = Math.sin(it.ang);
+      const ed = Math.min(
+        Math.abs(vx) < 1e-6 ? 1e6 : box.hw / Math.abs(vx),
+        Math.abs(vy) < 1e-6 ? 1e6 : box.hh / Math.abs(vy)
+      );
+      const base = ed + 12;
       labelT[it.key] = many
         ? Math.max(base, Math.min(it.dist * (0.16 + k * 0.055), it.dist * 0.62))
         : base;
@@ -3640,6 +4001,20 @@ function bldRenderEdges() {
   });
 
   let out = "";
+  const mode = bldLabelMode();
+  // 端口模式不用查地址表，省一次规划计算
+  const ipMap = (mode === "ip" || mode === "both") ? bldIfIpMap() : null;
+
+  // 某一端该显示什么字：端口 / IP / 端口+IP / 隐藏
+  const labelOf = (devId, port, hot) => {
+    if (mode === "off") return hot ? port : "";
+    const info = ipMap && ipMap[devId + "|" + port];
+    const ip = info && info.ip ? info.ip + "/" + info.bits : "";
+    if (mode === "ip") return ip || port;          // 没地址就退回端口名，不留空
+    if (mode === "both") return ip ? port + " " + ip : port;
+    return port;
+  };
+
   bld.edges.forEach((e, ei) => {
     const a = bldNode(e.a), b = bldNode(e.b);
     if (!a || !b) return;
@@ -3656,16 +4031,22 @@ function bldRenderEdges() {
     const nx = -uy, ny = ux;
     const lbColor = hot ? deviceColor(a.model) : "var(--muted)";
 
-    // 射线与 62×34 节点框的交点距离
-    const edgeDist = (vx, vy) => Math.min(
-      Math.abs(vx) < 1e-6 ? 1e6 : 31 / Math.abs(vx),
-      Math.abs(vy) < 1e-6 ? 1e6 : 17 / Math.abs(vy)
-    );
-    const place = (px, py, vx, vy, sign, text, t) => {
+    const place = (px, py, vx, vy, sign, text, t, farHalf, frac) => {
+      // 估一下文字宽度（9.5px 等宽字体，一个字约 5.9px）
+      const w = String(text).length * 5.9;
+      let tt = t;
+      let anchor = vx > 0.06 ? "start" : (vx < -0.06 ? "end" : "middle");
+
+      // 贴在本端放不下（会横穿到对面设备框下面）就挪到连线中点附近。
+      // 两端都回落时用 frac 错开，否则短连线上两条标注会叠在一起
+      if (t + w + farHalf + 8 > dist) {
+        anchor = "middle";
+        tt = Math.max(t, dist * frac);
+      }
+
       const vOff = 10 * sign;
-      const lx = px + vx * t + nx * vOff;
-      const ly = py + vy * t + ny * vOff + 3;
-      const anchor = vx > 0.06 ? "start" : (vx < -0.06 ? "end" : "middle");
+      const lx = px + vx * tt + nx * vOff;
+      const ly = py + vy * tt + ny * vOff + 3;
       return '<text x="' + lx + '" y="' + ly + '" text-anchor="' + anchor +
         '" font-size="9.5" font-family="ui-monospace,Consolas,monospace"' +
         ' fill="' + lbColor + '" stroke="var(--bg)" stroke-width="3" paint-order="stroke"' +
@@ -3674,10 +4055,25 @@ function bldRenderEdges() {
 
     // 连线较短时两端上下错开，防止互相压住
     const flip = dist < 150 ? -1 : 1;
-    out += place(a.x, a.y, ux, uy, flip, e.pa, labelT[ei + "|" + e.a] || 43);
-    out += place(b.x, b.y, -ux, -uy, -flip, e.pb, labelT[ei + "|" + e.b] || 43);
+    const la = labelOf(e.a, e.pa, hot);
+    const lb = labelOf(e.b, e.pb, hot);
+    const ha = (boxOf[e.a] || {}).hw || 31;
+    const hb = (boxOf[e.b] || {}).hw || 31;
+    // 回落时两端都用同一个比例（各从自己这端量），这样才会落在不同位置
+    if (la) out += place(a.x, a.y, ux, uy, flip, la, labelT[ei + "|" + e.a] || 43, hb, 0.36);
+    if (lb) out += place(b.x, b.y, -ux, -uy, -flip, lb, labelT[ei + "|" + e.b] || 43, ha, 0.36);
   });
   elBldSvg.innerHTML = out;
+}
+
+/* 标注显示模式：端口 / IP / 端口+IP / 隐藏 */
+const BLD_LABEL_KEY = "ensp.bld.labelMode";
+function bldLabelMode() {
+  try {
+    const v = localStorage.getItem(BLD_LABEL_KEY);
+    if (v === "port" || v === "ip" || v === "both" || v === "off") return v;
+  } catch (e) { /* 忽略 */ }
+  return "port";
 }
 
 function bldRefreshLabel(n) {
@@ -4508,8 +4904,7 @@ elBldTopoFile.addEventListener("change", async () => {
 });
 
 // 直接把 .topo 拖进画布
-["dragenter", "dragover"].forEach(ev => {
-  elBldCanvas.addEventListener(ev, e => {
+["dragenter", "dragover"].forEach(ev => {  elBldCanvas.addEventListener(ev, e => {
     if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "copy";
@@ -4537,6 +4932,50 @@ elBldCanvas.addEventListener("drop", async e => {
   } catch (err) {
     toast("读取失败：" + err.message);
   }
+});
+
+/* ---------- 读取地址 / 地址一览 / 标注切换 ---------- */
+document.getElementById("bldAddrBtn").addEventListener("click", () => {
+  readInterfaceAddrs();
+});
+
+document.getElementById("bldAddrViewBtn").addEventListener("click", () => {
+  addrOpen(0);
+});
+
+document.getElementById("addrClose").addEventListener("click", () => {
+  elAddrMask.classList.remove("open");
+});
+document.getElementById("addrOk").addEventListener("click", () => {
+  elAddrMask.classList.remove("open");
+});
+elAddrMask.addEventListener("click", ev => {
+  if (ev.target === elAddrMask) elAddrMask.classList.remove("open");
+});
+
+document.getElementById("addrCopy").addEventListener("click", () => {
+  const rows = collectAddrRows();
+  if (!rows.length) { toast("没有可复制的内容"); return; }
+  const lines = ["设备\t型号\t接口\tIP 地址\t掩码\t来源"];
+  rows.forEach(r => {
+    const bits = r.ip ? "/" + (r.bits != null ? r.bits : maskToBits(r.mask)) : "";
+    lines.push([r.dev, r.model, r.port, r.ip || "—", bits, r.src || ""].join("\t"));
+  });
+  const text = lines.join("\n");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(
+      () => toast("已复制 " + rows.length + " 行"),
+      () => toast("复制失败，浏览器不允许访问剪贴板")
+    );
+  } else {
+    toast("当前浏览器不支持剪贴板写入");
+  }
+});
+
+elBldLabelSel.value = bldLabelMode();
+elBldLabelSel.addEventListener("change", () => {
+  try { localStorage.setItem(BLD_LABEL_KEY, elBldLabelSel.value); } catch (e) { /* 忽略 */ }
+  bldRender();
 });
 
 document.getElementById("bldTopoBtn").addEventListener("click", () => {
