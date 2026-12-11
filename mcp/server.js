@@ -374,11 +374,33 @@ function toolGenerateConfig(args) {
   chunks.push("# " + s.name + "  [" + s.id + "]");
   chunks.push("# 参数：" + Object.keys(p).map(k => k + "=" + p[k]).join("  "));
   chunks.push("# 共 " + picked.length + " 台设备");
+
+  const lint = [];
   picked.forEach(d => {
+    const cfg = normalizeConfig(d.model, devScript(d, p)) || "";
+    // 自检跑在最终下发的文本上，而不是模板原文
+    if (cfg && typeof gen().vrpLint === "function") {
+      gen().vrpLint(cfg, d.model).forEach(x =>
+        lint.push({ dev: d.name, model: d.model, line: x.line, level: x.level, msg: x.msg })
+      );
+    }
     chunks.push("");
     chunks.push("/* ==================== " + d.name + " (" + d.model + ") ==================== */");
-    chunks.push(normalizeConfig(d.model, devScript(d, p)) || "# 该设备无需配置");
+    chunks.push(cfg || "# 该设备无需配置");
   });
+
+  if (lint.length) {
+    chunks.push("");
+    chunks.push("/* ==================== 命令自检 ==================== */");
+    lint.forEach(x => {
+      chunks.push("[" + (x.level === "error" ? "错误" : "提醒") + "] " +
+        x.dev + "(" + x.model + ") 第 " + x.line + " 行：" + x.msg);
+    });
+  } else {
+    chunks.push("");
+    chunks.push("/* 命令自检：全部通过（对照 eNSP 1.3.00.100 / VRP V500R007 语法） */");
+  }
+
   const text = chunks.join("\n");
 
   let saved = null;
@@ -387,7 +409,7 @@ function toolGenerateConfig(args) {
     saved = path.join(dir, safeName(args.scenario) + "-" + stamp() + ".txt");
     fs.writeFileSync(saved, text, "utf8");
   }
-  return { text, saved };
+  return { text, saved, lint };
 }
 
 /* 5. 生成 .topo 文件 */

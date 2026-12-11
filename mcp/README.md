@@ -100,9 +100,11 @@ read_topo(file="C:/.../WLAN实验拓扑.topo", with_config=true)
 
 ```bash
 node mcp/extract.js     # 检查能否从 index.html 提取到生成器
+node mcp/test-lint.js   # 命令语法回归：13 个场景 + 换参数 + 自由拓扑 + 反例
+node mcp/test-mcp.js    # MCP 协议层 45 项
 ```
 
-输出形如：
+`extract.js` 输出形如：
 
 ```
 场景数: 13
@@ -113,3 +115,20 @@ topo 长度: 3001 字节，含 dev: 3
 ```
 
 如果这里报「提取失败，缺少 XXX」，说明 `index.html` 里对应声明被改名或删了，需要同步 `extract.js` 的提取列表。
+
+## 命令自检
+
+`generate_config` 生成完配置后会自己跑一遍 `vrpLint`，结果直接追加在文本末尾：
+
+```
+/* ==================== 命令自检 ==================== */
+[错误] SW1(S5700) 第 12 行：接口名中间不能有空格：应写成 Vlanif10
+```
+
+没有问题时是：
+
+```
+/* 命令自检：全部通过（对照 eNSP 1.3.00.100 / VRP V500R007 语法） */
+```
+
+返回值里也带了结构化字段 `lint: [{dev, model, line, level, msg}]`，方便程序判断。检查项和网页端一致，见主 README 的「命令自检」一节。

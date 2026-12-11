@@ -80,7 +80,8 @@ function check(label, cond, detail) {
   console.log("\n[6] generate_config");
   const gc = await call("generate_config", { scenario: "vlan-l3", save_to_file: false });
   check("含 vlan batch", /vlan batch 10 20/.test(txt(gc)));
-  check("含 Vlanif 网关", /interface Vlanif 10/.test(txt(gc)));
+  check("含 Vlanif 网关", /interface Vlanif10\b/.test(txt(gc)));
+  check("接口名不带空格", !/interface\s+\S+\s+\d/.test(txt(gc)));
   const gcOne = await call("generate_config", { scenario: "ospf-single", device: "R1", save_to_file: false });
   check("单设备过滤", /R1/.test(txt(gcOne)) && !/R3/.test(txt(gcOne)));
   const gcBad = await call("generate_config", { scenario: "ospf-single", device: "R9", save_to_file: false });

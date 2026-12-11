@@ -95,7 +95,7 @@ function scanToEnd(src, start) {
       i++;
       continue;
     }
-    if (depth === 0 && c === ";" && closedAny) return i + 1;
+    if (depth === 0 && c === ";") return i + 1;
     if (depth === 0 && closedAny && c === "\n") {
       const next = src.slice(i + 1, i + 400).replace(/^\s+/, "");
       // 下一行是注释 → 当前声明已经结束（注释不算续行）
@@ -135,7 +135,8 @@ function loadGen(htmlPath) {
 
   const want = [
     "SCENARIOS", "TOPO_MAP", "DEVICE_PROFILE", "PORT_SPEC", "NAME_PREFIX",
-    "topoUuid", "portIndex", "xmlEsc", "pcSettings", "generateTopoData", "deviceColor"
+    "topoUuid", "portIndex", "xmlEsc", "pcSettings", "generateTopoData", "deviceColor",
+    "VRP_IF_TYPES", "VRP_PLATFORM_RULES", "vrpLint"
   ];
   const parts = [];
   const missing = [];
@@ -194,7 +195,9 @@ function loadGen(htmlPath) {
     DEVICE_PROFILE: g.DEVICE_PROFILE,
     PORT_SPEC: g.PORT_SPEC,
     generateTopoData: g.generateTopoData,
-    deviceColor: g.deviceColor
+    deviceColor: g.deviceColor,
+    vrpLint: g.vrpLint,
+    lintRules: g.VRP_PLATFORM_RULES
   };
 }
 
@@ -369,7 +372,9 @@ function loadBuilder(htmlPath) {
     "portFromIndex", "MODEL_ALIAS", "normalizeModel", "parseSimPcSettings",
     "maskToBits", "parseTopoXml", "bldInferNets",
     // 产出
-    "bldScriptFor", "bldTopoData"
+    "bldScriptFor", "bldTopoData",
+    // 命令自检
+    "VRP_IF_TYPES", "VRP_PLATFORM_RULES", "vrpLint"
   ];
   const parts = [];
   const missing = [];
@@ -388,6 +393,10 @@ function loadBuilder(htmlPath) {
 
   // bld 是 const，不能整体替换，只能就地改属性；额外挂几个操作函数
   const helper = `
+// 这些函数只负责重画 DOM，不参与生成；无界面环境下置空
+["ipRender","ipRenderNets","ipRenderLinks","bldRender","bldRenderEdges","bldRenderNodes","bldSave","bldLoad","saveState"]
+  .forEach(function (n) { if (typeof globalThis[n] !== "function") globalThis[n] = function () {}; });
+
 globalThis.__bldApi = {
   state: bld,
   reset(nodes, edges, nets) {
@@ -411,6 +420,7 @@ globalThis.__bldApi = {
   parseTopoXml, bldInferNets, portFromIndex, normalizeModel, parseSimPcSettings,
   nextCidr: bldNextCidr,
   isTermModel, isL3Model, isSwModel, vrpIf, netParse, intToIp, ipToInt,
+  lint: vrpLint, lintRules: VRP_PLATFORM_RULES,
   genTopo: generateTopoData,
   deviceColor
 };

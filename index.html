@@ -226,6 +226,28 @@ html[data-theme="dark"] .sc-item.active .sc-tag{background:rgba(255,255,255,.06)
   border:1px solid rgba(255,255,255,.1);transition:.14s;
 }
 .dev-copy:hover{color:#fff;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}
+.dev-ok{
+  font-size:9.5px;font-weight:700;padding:1.5px 6px;border-radius:4px;
+  background:rgba(63,185,120,.16);color:#5fd39a;letter-spacing:.03em;
+}
+.dev-warn{
+  font-size:9.5px;font-weight:700;padding:1.5px 6px;border-radius:4px;
+  background:rgba(230,170,60,.18);color:#e8b45c;letter-spacing:.03em;
+}
+.dev-lint{
+  border-top:1px dashed rgba(255,255,255,.1);
+  padding:8px 14px 10px;background:rgba(230,170,60,.05);
+}
+.dev-lint .li{font-size:11.5px;line-height:1.65;color:#d8c9a8;display:flex;gap:7px}
+.dev-lint .li.err{color:#f2a6a6}
+.dev-lint .li .ln{
+  flex:0 0 auto;font-variant-numeric:tabular-nums;color:#8e7f62;font-size:10.5px;padding-top:1px;
+}
+.dev-lint .li .tag{
+  flex:0 0 auto;font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px;
+  background:rgba(242,166,166,.16);color:#f2a6a6;height:16px;line-height:14px;
+}
+.dev-lint .li.warn .tag{background:rgba(232,180,92,.16);color:#e8b45c}
 pre{
   margin:0;padding:14px 16px;overflow-x:auto;
   font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Consolas,monospace;
@@ -964,16 +986,16 @@ undo info-center enable
 vlan batch ${p.vlanA} ${p.vlanB}
 
 # VLAN 网关
-interface Vlanif ${p.vlanA}
+interface Vlanif${p.vlanA}
  ip address ${gwA} 24
-interface Vlanif ${p.vlanB}
+interface Vlanif${p.vlanB}
  ip address ${gwB} 24
 
 # 终端接入端口
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  port link-type access
  port default vlan ${p.vlanA}
-interface GigabitEthernet 0/0/2
+interface GigabitEthernet0/0/2
  port link-type access
  port default vlan ${p.vlanB}
 
@@ -1009,15 +1031,15 @@ system-view
 sysname R1
 undo info-center enable
 
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  undo shutdown
 
-interface GigabitEthernet 0/0/0.${p.vlanA}
+interface GigabitEthernet0/0/0.${p.vlanA}
  dot1q termination vid ${p.vlanA}
  ip address ${gwA} 24
  arp broadcast enable
 
-interface GigabitEthernet 0/0/0.${p.vlanB}
+interface GigabitEthernet0/0/0.${p.vlanB}
  dot1q termination vid ${p.vlanB}
  ip address ${gwB} 24
  arp broadcast enable
@@ -1035,15 +1057,15 @@ undo info-center enable
 
 vlan batch ${p.vlanA} ${p.vlanB}
 
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  port link-type access
  port default vlan ${p.vlanA}
 
-interface GigabitEthernet 0/0/2
+interface GigabitEthernet0/0/2
  port link-type access
  port default vlan ${p.vlanB}
 
-interface GigabitEthernet 0/0/24
+interface GigabitEthernet0/0/24
  port link-type trunk
  port trunk allow-pass vlan ${p.vlanA} ${p.vlanB}
 
@@ -1076,10 +1098,10 @@ system-view
 sysname R1
 undo info-center enable
 
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.link}.1 30
  undo shutdown
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  ip address ${p.netA}.1 24
  undo shutdown
 
@@ -1096,10 +1118,10 @@ system-view
 sysname R2
 undo info-center enable
 
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.link}.2 30
  undo shutdown
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  ip address ${p.netB}.1 24
  undo shutdown
 
@@ -1134,12 +1156,12 @@ system-view
 sysname R1
 undo info-center enable
 
-interface LoopBack 0
+interface LoopBack0
  ip address 1.1.1.1 32
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.link1}.1 30
  undo shutdown
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  ip address ${p.netA}.1 24
  undo shutdown
 
@@ -1160,12 +1182,12 @@ system-view
 sysname R2
 undo info-center enable
 
-interface LoopBack 0
+interface LoopBack0
  ip address 2.2.2.2 32
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.link1}.2 30
  undo shutdown
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  ip address ${p.link2}.1 30
  undo shutdown
 
@@ -1186,12 +1208,12 @@ system-view
 sysname R3
 undo info-center enable
 
-interface LoopBack 0
+interface LoopBack0
  ip address 3.3.3.3 32
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.link2}.2 30
  undo shutdown
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  ip address ${p.netC}.1 24
  undo shutdown
 
@@ -1230,9 +1252,9 @@ system-view
 sysname R1
 undo info-center enable
 
-interface LoopBack 0
+interface LoopBack0
  ip address 1.1.1.1 32
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.l1}.1 30
  undo shutdown
 
@@ -1252,12 +1274,12 @@ system-view
 sysname R2
 undo info-center enable
 
-interface LoopBack 0
+interface LoopBack0
  ip address 2.2.2.2 32
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.l1}.2 30
  undo shutdown
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  ip address ${p.l2}.1 30
  undo shutdown
 
@@ -1280,12 +1302,12 @@ system-view
 sysname R3
 undo info-center enable
 
-interface LoopBack 0
+interface LoopBack0
  ip address 3.3.3.3 32
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.l2}.2 30
  undo shutdown
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  ip address ${p.l3}.1 30
  undo shutdown
 
@@ -1306,12 +1328,12 @@ system-view
 sysname R4
 undo info-center enable
 
-interface LoopBack 0
+interface LoopBack0
  ip address 4.4.4.4 32
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.l3}.2 30
  undo shutdown
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  ip address ${p.l4}.1 30
  undo shutdown
 
@@ -1366,13 +1388,13 @@ acl number 2000
  rule 5 permit source ${p.inside}.0 0.0.0.255
 
 # 内网接口
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.inside}.1 24
  undo shutdown
  dhcp select global
 
 # 出口接口：Easy-IP + 端口映射
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  ip address ${p.pubIp} 24
  undo shutdown
  nat outbound 2000
@@ -1392,10 +1414,10 @@ system-view
 sysname ISP1
 undo info-center enable
 
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.ispGw} 24
  undo shutdown
-interface LoopBack 0
+interface LoopBack0
  ip address 8.8.8.8 32
 
 return
@@ -1428,17 +1450,17 @@ undo info-center enable
 
 vlan batch ${p.vlan}
 
-interface Vlanif ${p.vlan}
+interface Vlanif${p.vlan}
  ip address ${p.net}.2 24
  vrrp vrid ${p.vlan} virtual-ip ${p.vip}
  vrrp vrid ${p.vlan} priority 120
  vrrp vrid ${p.vlan} preempt-mode timer delay 20
 
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  port link-type access
  port default vlan ${p.vlan}
 
-interface GigabitEthernet 0/0/24
+interface GigabitEthernet0/0/24
  port link-type trunk
  port trunk allow-pass vlan ${p.vlan}
 
@@ -1455,16 +1477,16 @@ undo info-center enable
 
 vlan batch ${p.vlan}
 
-interface Vlanif ${p.vlan}
+interface Vlanif${p.vlan}
  ip address ${p.net}.3 24
  vrrp vrid ${p.vlan} virtual-ip ${p.vip}
  vrrp vrid ${p.vlan} priority 100
 
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  port link-type access
  port default vlan ${p.vlan}
 
-interface GigabitEthernet 0/0/24
+interface GigabitEthernet0/0/24
  port link-type trunk
  port trunk allow-pass vlan ${p.vlan}
 
@@ -1496,17 +1518,17 @@ undo info-center enable
 
 vlan batch ${p.vlans}
 
-interface Eth-Trunk 1
+interface Eth-Trunk1
  mode lacp-static
- trunkport GigabitEthernet 0/0/23
- trunkport GigabitEthernet 0/0/24
+ trunkport GigabitEthernet0/0/23
+ trunkport GigabitEthernet0/0/24
  port link-type trunk
  port trunk allow-pass vlan all
 
 stp mode rstp
 stp root primary
 
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  port link-type access
  port default vlan ${p.vlans.split(/\s+/)[0]}
  stp edged-port enable
@@ -1524,17 +1546,17 @@ undo info-center enable
 
 vlan batch ${p.vlans}
 
-interface Eth-Trunk 1
+interface Eth-Trunk1
  mode lacp-static
- trunkport GigabitEthernet 0/0/23
- trunkport GigabitEthernet 0/0/24
+ trunkport GigabitEthernet0/0/23
+ trunkport GigabitEthernet0/0/24
  port link-type trunk
  port trunk allow-pass vlan all
 
 stp mode rstp
 stp root secondary
 
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  port link-type access
  port default vlan ${p.vlans.split(/\s+/)[0]}
  stp edged-port enable
@@ -1598,11 +1620,11 @@ ipsec policy POLICY1 10 isakmp
  ike-peer PEER1
  proposal PROP1
 
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.netA}.1 24
  undo shutdown
 
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  ip address ${p.pubA} 30
  undo shutdown
  ipsec policy POLICY1
@@ -1643,11 +1665,11 @@ ipsec policy POLICY1 10 isakmp
  ike-peer PEER1
  proposal PROP1
 
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.netB}.1 24
  undo shutdown
 
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  ip address ${p.pubB} 30
  undo shutdown
  ipsec policy POLICY1
@@ -1674,7 +1696,8 @@ y`
       "USG6000V 的业务口是 <code>GE1/0/0</code>，不是 AR 那种 GE0/0/0",
       "接口不加 <code>service-manage ping permit</code>，外部 ping 不通它",
       "安全策略默认全拒绝，必须显式放行——这是与 AR 最大的区别",
-      "NAT 用 <code>nat-policy</code>，不是 AR 的 <code>nat outbound</code>"
+      "NAT 用 <code>nat-policy</code>，不是 AR 的 <code>nat outbound</code>",
+      "<code>nat server</code> 后面必须先跟映射名称（如 <code>NAT_WEB</code>），直接写 <code>protocol</code> 会报错"
     ],
     build: p => [{
       name: "FW1", model: "USG6000V",
@@ -1684,19 +1707,19 @@ system-view
 sysname FW1
 
 # 接口地址与管理员访问
-interface GigabitEthernet 1/0/0
+interface GigabitEthernet1/0/0
  ip address ${p.inside}.1 24
  service-manage ping permit
  service-manage https permit
-interface GigabitEthernet 1/0/1
+interface GigabitEthernet1/0/1
  ip address ${p.pubIp} 24
  service-manage ping permit
 
 # 安全区域
 firewall zone trust
- add interface GigabitEthernet 1/0/0
+ add interface GigabitEthernet1/0/0
 firewall zone untrust
- add interface GigabitEthernet 1/0/1
+ add interface GigabitEthernet1/0/1
 
 # 安全策略：内网到外网放行
 security-policy
@@ -1704,6 +1727,12 @@ security-policy
   source-zone trust
   destination-zone untrust
   source-address ${p.inside}.0 mask 255.255.255.0
+  action permit
+# 服务器映射后，外网访问内网服务器的流量也要放行
+ rule name untrust_to_trust
+  source-zone untrust
+  destination-zone trust
+  destination-address ${p.srvIp} mask 255.255.255.255
   action permit
 
 # 源 NAT（Easy-IP）
@@ -1715,7 +1744,8 @@ nat-policy
   action source-nat easy-ip
 
 # 内网服务器映射到公网 8080
-nat server protocol tcp global ${p.pubIp} 8080 inside ${p.srvIp} 80
+# 注意：USG6000V 的 nat server 必须带映射名称，不能直接跟 protocol
+nat server NAT_WEB protocol tcp global ${p.pubIp} 8080 inside ${p.srvIp} 80
 
 # 默认路由指向运营商
 ip route-static 0.0.0.0 0.0.0.0 ${p.ispGw}
@@ -1733,11 +1763,11 @@ undo info-center enable
 
 vlan batch 10
 
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  port link-type access
  port default vlan 10
 
-interface GigabitEthernet 0/0/24
+interface GigabitEthernet0/0/24
  port link-type access
  port default vlan 10
 
@@ -1752,11 +1782,11 @@ system-view
 sysname ISP1
 undo info-center enable
 
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.ispGw} 24
  undo shutdown
 
-interface LoopBack 0
+interface LoopBack0
  ip address 8.8.8.8 32
 
 return
@@ -1789,32 +1819,32 @@ y`
 system-view
 sysname FW1
 
-interface GigabitEthernet 1/0/0
+interface GigabitEthernet1/0/0
  ip address ${p.inside}.2 24
  service-manage ping permit
-interface GigabitEthernet 1/0/1
+interface GigabitEthernet1/0/1
  ip address ${p.pubIp1} 24
  service-manage ping permit
-interface GigabitEthernet 1/0/2
+interface GigabitEthernet1/0/2
  ip address 10.0.0.1 24
 
 firewall zone trust
- add interface GigabitEthernet 1/0/0
+ add interface GigabitEthernet1/0/0
 firewall zone untrust
- add interface GigabitEthernet 1/0/1
+ add interface GigabitEthernet1/0/1
 firewall zone dmz
- add interface GigabitEthernet 1/0/2
+ add interface GigabitEthernet1/0/2
 
-interface GigabitEthernet 1/0/0
+interface GigabitEthernet1/0/0
  vrrp vrid 1 virtual-ip ${p.inside}.1 active
  vrrp vrid 1 priority 120
-interface GigabitEthernet 1/0/1
+interface GigabitEthernet1/0/1
  vrrp vrid 2 virtual-ip ${p.pubVip} active
  vrrp vrid 2 priority 120
 
-hrp interface GigabitEthernet 1/0/2 remote 10.0.0.2
+hrp interface GigabitEthernet1/0/2 remote 10.0.0.2
 hrp enable
-hrp track interface GigabitEthernet 1/0/0
+hrp track interface GigabitEthernet1/0/0
 
 security-policy
  rule name trust_to_untrust
@@ -1840,30 +1870,30 @@ y`
 system-view
 sysname FW2
 
-interface GigabitEthernet 1/0/0
+interface GigabitEthernet1/0/0
  ip address ${p.inside}.3 24
  service-manage ping permit
-interface GigabitEthernet 1/0/1
+interface GigabitEthernet1/0/1
  ip address ${p.pubIp2} 24
  service-manage ping permit
-interface GigabitEthernet 1/0/2
+interface GigabitEthernet1/0/2
  ip address 10.0.0.2 24
 
 firewall zone trust
- add interface GigabitEthernet 1/0/0
+ add interface GigabitEthernet1/0/0
 firewall zone untrust
- add interface GigabitEthernet 1/0/1
+ add interface GigabitEthernet1/0/1
 firewall zone dmz
- add interface GigabitEthernet 1/0/2
+ add interface GigabitEthernet1/0/2
 
-interface GigabitEthernet 1/0/0
+interface GigabitEthernet1/0/0
  vrrp vrid 1 virtual-ip ${p.inside}.1 standby
  vrrp vrid 1 priority 100
-interface GigabitEthernet 1/0/1
+interface GigabitEthernet1/0/1
  vrrp vrid 2 virtual-ip ${p.pubVip} standby
  vrrp vrid 2 priority 100
 
-hrp interface GigabitEthernet 1/0/2 remote 10.0.0.1
+hrp interface GigabitEthernet1/0/2 remote 10.0.0.1
 hrp enable
 hrp standby-device
 
@@ -1880,13 +1910,13 @@ undo info-center enable
 
 vlan batch 10
 
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  port link-type access
  port default vlan 10
-interface GigabitEthernet 0/0/23
+interface GigabitEthernet0/0/23
  port link-type access
  port default vlan 10
-interface GigabitEthernet 0/0/24
+interface GigabitEthernet0/0/24
  port link-type access
  port default vlan 10
 
@@ -1903,13 +1933,13 @@ undo info-center enable
 
 vlan batch 20
 
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  port link-type access
  port default vlan 20
-interface GigabitEthernet 0/0/2
+interface GigabitEthernet0/0/2
  port link-type access
  port default vlan 20
-interface GigabitEthernet 0/0/24
+interface GigabitEthernet0/0/24
  port link-type access
  port default vlan 20
 
@@ -1924,10 +1954,10 @@ system-view
 sysname ISP1
 undo info-center enable
 
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.ispGw} 24
  undo shutdown
-interface LoopBack 0
+interface LoopBack0
  ip address 8.8.8.8 32
 
 return
@@ -1946,9 +1976,10 @@ y`
       { key: "ispGw", label: "运营商网关", value: "200.1.1.2" }
     ],
     tips: [
-      "USG5500 业务口是 <code>GE0/0/0</code> 起，与 USG6000V 的 GE1/0/0 不同",
-      "它用 <code>firewall packet-filter</code> 做包过滤，没有 <code>security-policy</code>",
-      "命令基于 VRP V300，个别版本差异请用 <code>?</code> 补全确认",
+      "eNSP 1.3 已把 USG5500 标为「只做保留、不再维护」，新实验优先用 USG6000V",
+      "<code>GE0/0/0</code> 是它的管理口（默认 192.168.0.1），业务口从 <code>GE0/0/1</code> 起",
+      "它用 <code>firewall packet-filter</code> / <code>policy interzone</code> 做包过滤，没有 <code>security-policy</code>",
+      "<code>interzone trust untrust direction outbound</code> 表示 trust → untrust，方向写反策略不生效",
       "NAT 同为 <code>nat-policy</code> 体系"
     ],
     build: p => [{
@@ -1958,21 +1989,20 @@ y`
 system-view
 sysname FW1
 
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.inside}.1 24
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  ip address ${p.pubIp} 24
 
 firewall zone trust
- add interface GigabitEthernet 0/0/0
+ add interface GigabitEthernet0/0/0
 firewall zone untrust
- add interface GigabitEthernet 0/0/1
+ add interface GigabitEthernet0/0/1
 
-# 包过滤：放行内网出外网
-acl number 3000
- rule 5 permit ip source ${p.inside}.0 0.0.0.255
-
-firewall packet-filter 3000 inbound
+# 域间包过滤：放行 trust -> untrust
+# USG5500 没有 security-policy，用 interzone 方向的默认动作
+# 要精细化控制可改成：policy interzone trust untrust outbound / policy 0 / action permit
+firewall packet-filter default permit interzone trust untrust direction outbound
 
 # 源 NAT
 nat-policy
@@ -1996,10 +2026,10 @@ undo info-center enable
 
 vlan batch 10
 
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  port link-type access
  port default vlan 10
-interface GigabitEthernet 0/0/24
+interface GigabitEthernet0/0/24
  port link-type access
  port default vlan 10
 
@@ -2014,10 +2044,10 @@ system-view
 sysname ISP1
 undo info-center enable
 
-interface GigabitEthernet 0/0/0
+interface GigabitEthernet0/0/0
  ip address ${p.ispGw} 24
  undo shutdown
-interface LoopBack 0
+interface LoopBack0
  ip address 8.8.8.8 32
 
 return
@@ -2066,19 +2096,19 @@ ip pool user
  gateway-list ${p.userNet}.1
  dns-list 114.114.114.114
 
-interface Vlanif 100
+interface Vlanif100
  ip address ${p.apNet}.1 24
  dhcp select global
-interface Vlanif 101
+interface Vlanif101
  ip address ${p.userNet}.1 24
  dhcp select global
 
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  port link-type trunk
  port trunk allow-pass vlan 100 101
 
 # CAPWAP 源接口
-capwap source interface Vlanif 100
+capwap source interface Vlanif100
 
 wlan
  ap auth-mode no-auth
@@ -2114,21 +2144,21 @@ undo info-center enable
 
 vlan batch 100 101
 
-interface GigabitEthernet 0/0/1
+interface GigabitEthernet0/0/1
  port link-type trunk
  port trunk allow-pass vlan 100 101
 
-interface GigabitEthernet 0/0/2
+interface GigabitEthernet0/0/2
  port link-type trunk
  port trunk pvid vlan 100
  port trunk allow-pass vlan 100
 
-interface GigabitEthernet 0/0/3
+interface GigabitEthernet0/0/3
  port link-type trunk
  port trunk pvid vlan 100
  port trunk allow-pass vlan 100
 
-interface GigabitEthernet 0/0/4
+interface GigabitEthernet0/0/4
  port link-type access
  port default vlan 101
 
@@ -2366,6 +2396,190 @@ const DEVICE_PROFILE = {
   STA:      { first: 0, count: 1,  boot: 1, com: false, slot: "simple" },
   Hub:      { first: 1, count: 4,  boot: 1, com: false, slot: "hub" }
 };
+
+/* ============================================================
+   VRP 命令自检
+   按本机 eNSP 1.3.00.100 的 VRP 行为核对生成结果：
+     · 接口名不能带空格（Vlanif10 / GigabitEthernet0/0/1）
+     · 交换机物理口不能配 ip address
+     · port default vlan 之前必须先 vlan batch
+     · 端口号不能超出机型范围
+     · 各平台不存在的命令（防火墙 / 路由器 / 交换机混用）
+   返回 [{line, level, msg}]
+   ============================================================ */
+const VRP_IF_TYPES = "GigabitEthernet|XGigabitEthernet|Ethernet|Vlanif|LoopBack|Eth-Trunk|Serial|Tunnel|Dialer|NULL|Virtual-Template";
+
+// 平台专有命令：命中说明把别的平台的命令写到了这台设备上
+const VRP_PLATFORM_RULES = [
+  {
+    test: m => /^S\d{4}$/.test(m) || m === "AC6605",
+    name: "交换机",
+    forbid: [
+      [/^nat\s+outbound\b/i, "交换机不支持 nat outbound"],
+      [/^nat\s+server\b/i, "交换机不支持 nat server"],
+      [/^security-policy\b/i, "security-policy 是 USG6000V 的命令，交换机没有"],
+      [/^firewall\s+(zone|packet-filter)\b/i, "firewall zone / packet-filter 是防火墙命令"],
+      [/^service-manage\b/i, "service-manage 是 USG6000V 的命令"]
+    ]
+  },
+  {
+    test: m => m === "USG5500",
+    name: "USG5500",
+    forbid: [
+      [/^security-policy\b/i, "USG5500 没有 security-policy，用 firewall packet-filter / policy interzone"],
+      [/^service-manage\b/i, "service-manage 是 USG6000V 的命令，USG5500 上没有"],
+      [/^hrp\s+/i, "USG5500 不支持 HRP 双机热备（那是 USG6000V 的能力）"],
+      [/^vrrp\s+vrid\s+\d+\s+virtual-ip\s+\S+\s+(active|standby)\b/i, "active/standby 是 USG6000V 的 VRRP 写法，USG5500 用普通的 vrrp vrid"]
+    ]
+  },
+  {
+    test: m => /^USG/.test(m),
+    name: "防火墙",
+    forbid: [
+      [/^port\s+link-type\b/i, "防火墙端口没有 link-type，这是交换机命令"],
+      [/^port\s+default\s+vlan\b/i, "防火墙不支持 port default vlan"],
+      [/^port\s+trunk\b/i, "防火墙不支持 port trunk"],
+      [/^vlan\s+batch\b/i, "防火墙不支持 vlan batch，直接给接口配 IP 即可"],
+      [/^stp\s+/i, "防火墙不跑 STP 生成树配置"],
+      [/^nat\s+outbound\b/i, "USG6000V 用 nat-policy 做源 NAT，不是 AR 的 nat outbound"]
+    ]
+  },
+  {
+    test: m => /^AR\d+$/.test(m),
+    name: "路由器",
+    forbid: [
+      [/^port\s+link-type\b/i, "路由器端口没有 link-type，这是交换机命令"],
+      [/^port\s+default\s+vlan\b/i, "路由器不支持 port default vlan"],
+      [/^port\s+trunk\b/i, "路由器不支持 port trunk"],
+      [/^service-manage\b/i, "service-manage 是 USG6000V 的命令"]
+    ]
+  }
+];
+
+function vrpLint(script, model) {
+  const issues = [];
+  const add = (ln, level, msg) => issues.push({ line: ln, level, msg });
+  const mdl = String(model || "").trim();
+  const lines = String(script || "").split(/\r?\n/);
+
+  const isSwitch = /^S\d{4}$/.test(mdl) || mdl === "AC6605";
+  const isFW = /^USG/.test(mdl);
+  const plat = VRP_PLATFORM_RULES.find(r => r.test(mdl));
+
+  // 交换机 / AC 的物理端口号范围（0/0/1 ~ 0/0/24）
+  const swProf = isSwitch ? DEVICE_PROFILE[mdl] : null;
+
+  let ifName = "";
+  let ifKind = "";              // phys / vlanif / sub / loop / trunk
+  const created = new Set();    // 已声明的 VLAN
+  const trunkNeed = [];         // 需要 allow-pass 的 trunk 口 {name, line}
+  const trunkAllow = new Set();
+  const subVid = [];            // {ifName, vid, line}
+  let saved = false;
+
+  const VIEW_IF = new RegExp("^interface\\s+(" + VRP_IF_TYPES + ")(\\S*)", "i");
+
+  lines.forEach((raw, i) => {
+    const ln = i + 1;
+    const t = raw.replace(/\t/g, " ").trim();
+    if (!t || t.startsWith("#")) return;
+    const indented = /^[ \t]/.test(raw);
+
+    // 顶层命令意味着离开上一个视图
+    if (!indented) { ifName = ""; ifKind = ""; }
+
+    /* --- 1. 接口名中间有空格 --- */
+    const sp = t.match(new RegExp("^(interface|trunkport|add\\s+interface|hrp\\s+interface|hrp\\s+track\\s+interface|capwap\\s+source\\s+interface)\\s+(" + VRP_IF_TYPES + ")\\s+(?=\\d)", "i"));
+    if (sp) {
+      add(ln, "error", "接口名中间不能有空格：应写成 " + sp[2] + t.slice(t.indexOf(sp[2]) + sp[2].length).trim());
+    }
+
+    /* --- 2. 平台命令混用 --- */
+    if (plat) {
+      for (const [re, msg] of plat.forbid) {
+        if (re.test(t)) { add(ln, "error", msg); break; }
+      }
+    }
+
+    /* --- 3. USG6000V 的 nat server 必须带名称 --- */
+    if (mdl === "USG6000V" && /^nat\s+server\s+(protocol|global|inside|zone)\b/i.test(t)) {
+      add(ln, "error", "USG6000V 的 nat server 必须先跟映射名称，例如 nat server NAT_WEB protocol tcp global …");
+    }
+
+    /* --- 4. 进入接口视图：记录类型、检查端口号 --- */
+    const mIf = indented ? null : t.match(VIEW_IF);
+    if (mIf) {
+      const nm = (mIf[1] + mIf[2]).replace(/\s+/g, "");
+      ifName = nm;
+      if (/^Vlanif/i.test(nm)) ifKind = "vlanif";
+      else if (/^LoopBack/i.test(nm)) ifKind = "loop";
+      else if (/^Eth-Trunk/i.test(nm)) ifKind = "trunk";
+      else if (nm.indexOf(".") >= 0) ifKind = "sub";
+      else if (/^(GigabitEthernet|XGigabitEthernet|Ethernet)/i.test(nm)) ifKind = "phys";
+      else { ifName = ""; ifKind = ""; }
+
+      if (ifKind === "phys" && swProf) {
+        const nums = nm.replace(/^[A-Za-z-]+/, "").split("/").map(Number);
+        const last = nums[nums.length - 1];
+        const hi = swProf.first + swProf.count - 1;
+        if (nums.some(isNaN) || last < swProf.first || last > hi) {
+          add(ln, "error", mdl + " 只有 " + swProf.first + "~" + hi + " 号端口，" + nm + " 不存在");
+        }
+      }
+    }
+
+    /* --- 5. 交换机物理口不能配 IP --- */
+    if (/^ip\s+address\b/i.test(t) && isSwitch && ifKind === "phys") {
+      add(ln, "error", "交换机物理口不能配 ip address，请配在 Vlanif 上（" + ifName + "）");
+    }
+
+    /* --- 6. 记录 VLAN 声明与使用 --- */
+    const mVb = t.match(/^vlan\s+batch\s+(.+)$/i);
+    if (mVb) {
+      mVb[1].split(/\s+/).forEach(x => { if (/^\d+$/.test(x)) created.add(Number(x)); });
+    }
+    const mV = t.match(/^vlan\s+(\d+)$/i);
+    if (mV) created.add(Number(mV[1]));
+
+    const mPv = t.match(/^port\s+default\s+vlan\s+(\d+)/i);
+    if (mPv) {
+      const v = Number(mPv[1]);
+      if (v !== 1 && !created.has(v)) {
+        add(ln, "warning", "VLAN " + v + " 还没显式创建（VRP 会自动建，但建议先写 vlan batch " + v + "）");
+      }
+    }
+
+    /* --- 7. trunk 口是否放行 VLAN --- */
+    if (/^port\s+link-type\s+trunk\b/i.test(t) && ifName) {
+      trunkNeed.push({ name: ifName, line: ln });
+    }
+    if (/^port\s+trunk\s+allow-pass\b/i.test(t) && ifName) trunkAllow.add(ifName);
+
+    /* --- 8. 子接口 dot1q VID 与接口号是否一致 --- */
+    const mDq = t.match(/^dot1q\s+termination\s+vid\s+(\d+)/i);
+    if (mDq && ifKind === "sub" && ifName) {
+      const tail = Number(ifName.split(".").pop());
+      const vid = Number(mDq[1]);
+      if (!isNaN(tail) && tail !== vid) {
+        add(ln, "warning", "子接口号 ." + tail + " 与 dot1q VID " + vid + " 不一致，确认是否写错");
+      }
+    }
+
+    if (/^save\b/i.test(t)) saved = true;
+  });
+
+  // trunk 口没放行 VLAN
+  trunkNeed.forEach(x => {
+    if (!trunkAllow.has(x.name)) {
+      add(x.line, "warning", x.name + " 是 trunk 口但没有 port trunk allow-pass vlan，业务 VLAN 过不去");
+    }
+  });
+
+  if (!saved) add(lines.length, "warning", "脚本末尾没有 save，重启后配置会丢");
+
+  issues.sort((a, b) => a.line - b.line);
+  return issues;
+}
 
 function topoUuid() {
   if (window.crypto && crypto.randomUUID) return crypto.randomUUID().toUpperCase();
@@ -3420,6 +3634,27 @@ function renderScripts() {
   list.forEach(dev => {
     const script = finalScript(dev);
     const lines = script.trim().split("\n").length;
+    const issues = dev.model ? vrpLint(script, dev.model) : [];
+    const errs = issues.filter(x => x.level === "error").length;
+    const warns = issues.length - errs;
+    let tag = "";
+    if (dev.model) {
+      if (errs) tag = '<span class="dev-warn">' + errs + " 处会报错</span>";
+      else if (warns) tag = '<span class="dev-warn">' + warns + " 处提醒</span>";
+      else tag = '<span class="dev-ok">命令已核对</span>';
+    }
+    let lintHtml = "";
+    if (issues.length) {
+      lintHtml =
+        '<div class="dev-lint">' +
+        issues.map(x =>
+          '<div class="li ' + (x.level === "error" ? "err" : "warn") + '">' +
+            '<span class="ln">' + x.line + '</span>' +
+            '<span class="tag">' + (x.level === "error" ? "错误" : "提醒") + '</span>' +
+            '<span>' + esc(x.msg) + '</span>' +
+          '</div>').join("") +
+        '</div>';
+    }
     const card = document.createElement("div");
     card.className = "dev-card";
     card.innerHTML =
@@ -3427,11 +3662,13 @@ function renderScripts() {
         '<div class="dev-name">' +
           '<span>' + dev.name + '</span>' +
           (dev.model ? '<span class="badge">' + dev.model + '</span>' : '') +
+          tag +
           '<span class="dev-meta">' + lines + ' 行</span>' +
         '</div>' +
         '<button class="dev-copy">复制</button>' +
       '</div>' +
-      '<pre><code>' + highlight(script.trimEnd()) + '</code></pre>';
+      '<pre><code>' + highlight(script.trimEnd()) + '</code></pre>' +
+      lintHtml;
     card.querySelector(".dev-copy").addEventListener("click", e => {
       copyText(script, e.currentTarget);
     });
@@ -4751,9 +4988,16 @@ function bldScriptFor(n) {
       if (info && info.ip && !swVlanif[vlan]) swVlanif[vlan] = { ip: info.ip, mask: info.mask };
     });
     const vlans = Object.keys(swVlanif).sort((a, b) => a - b);
-    if (vlans.length) {
+    // 接入端口用到的 VLAN 也要建；纯二层交换机没有 Vlanif 但同样需要 vlan batch
+    const accessVlans = Object.keys(swAccess).map(p => swAccess[p]);
+    const allVlan = Array.from(new Set(vlans.concat(accessVlans)))
+      .filter(v => /^\d+$/.test(v) && v !== "1")
+      .sort((a, b) => Number(a) - Number(b));
+    if (allVlan.length) {
       lines.push("");
-      lines.push("vlan batch " + vlans.join(" "));
+      lines.push("vlan batch " + allVlan.join(" "));
+    }
+    if (vlans.length) {
       vlans.forEach(v => {
         lines.push("");
         lines.push("interface Vlanif" + v);

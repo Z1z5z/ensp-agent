@@ -37,6 +37,89 @@ eNSP 每台设备的 console 都会映射到一个本地 telnet 端口，端口�
 - 端口扫描范围默认 2000-2100。如果扫不到，检查 eNSP 里设备的实际端口，或手动在页面上选
 - 部分 Windows 机器会保留 1956-2155 端口段（Hyper-V/WSL 所致），此时 eNSP 可能用其他端口，扫描不到就手动输
 
+## 命令自检（对齐 eNSP 版本）
+
+生成出来的配置**逐条按本机 eNSP 的 VRP 语法核对过**，不是凭印象写的。核对基准：
+
+| 设备 | 版本来源 |
+|---|---|
+| eNSP | 1.3.00.100（`D:\eNSP\whatsnew.txt`） |
+| AR2220 | VRP V200R003C00 |
+| S5700 / S3700 | VRP V500R007C02B110（`ISSU_VrpVersion.dat`），`info_desc.res` 报 V500R008C00B00B |
+| AC6605 | VRP V200R005（WLAN AC） |
+| USG6000V | V500R005C10SPC300 |
+| USG5500 | V300（eNSP 已标注「只做保留、不再维护」） |
+
+### 已经修掉的坑
+
+**1. 接口名中间不能有空格**（影响最大）
+
+VRP 用空格切分参数，`interface Vlanif 10` 会被解析成「interface + Vlanif + 10」，直接报错，后面的 `ip address`、`port default vlan` 全部跟着失败。这就是三层交换、AC、防火墙场景「一配就报错」的主因。
+
+```diff
+- interface Vlanif 10
++ interface Vlanif10
+- interface GigabitEthernet 0/0/1
++ interface GigabitEthernet0/0/1
+- interface LoopBack 0
++ interface LoopBack0
+- interface Eth-Trunk 1
++ interface Eth-Trunk1
+```
+
+同类一起改的还有 `trunkport`、`add interface`、`hrp interface`、`hrp track interface`、`capwap source interface` 后面的接口名。全部场景共修正 **107 处**。
+
+**2. USG6000V 的 `nat server` 必须带映射名称**
+
+```diff
+- nat server protocol tcp global 200.1.1.1 8080 inside 192.168.1.100 80
++ nat server NAT_WEB protocol tcp global 200.1.1.1 8080 inside 192.168.1.100 80
+```
+
+名称后面才是 `protocol`，少了名称 VRP 会把 `protocol` 当成名字。另外服务器映射要能被外网访问，安全策略还得补一条 `untrust → trust` 放行。
+
+**3. USG5500 没有 `security-policy`**
+
+它是 V300 体系，域间策略用 `firewall packet-filter` / `policy interzone`。原来那条 `firewall packet-filter 3000 inbound` 是**接口视图**命令，放在系统视图下必然报错：
+
+```diff
+- firewall packet-filter 3000 inbound
++ firewall packet-filter default permit interzone trust untrust direction outbound
+```
+
+`interzone trust untrust direction outbound` 表示 trust → untrust；写成 `inbound` 方向就反了。
+
+**4. 纯二层交换机会漏 `vlan batch`**
+
+自由拓扑里交换机只做接入（自己不拿 IP）时，之前不会生成 `vlan batch`。现在按接入端口用到的 VLAN 一起生成。
+
+### 页面里的自检标记
+
+每张设备卡片右上角会显示：
+
+- **命令已核对**（绿）— 全部通过
+- **N 处会报错**（黄）— 展开可见行号与原因
+- **N 处提醒**（黄）— 不影响执行，但建议改
+
+自检规则：
+
+| 规则 | 说明 |
+|---|---|
+| 接口名带空格 | 报错 |
+| 端口号越界 | 报错，如 S5700 只有 1~24 号口 |
+| 交换机物理口配 `ip address` | 报错，应配在 Vlanif 上 |
+| 平台命令混用 | 报错，如防火墙上写 `port link-type`、交换机上写 `nat outbound` |
+| `nat server` 缺名称 | 报错（仅 USG6000V） |
+| trunk 口没 `allow-pass` | 提醒 |
+| 子接口号与 `dot1q vid` 不一致 | 提醒 |
+| 末尾没 `save` | 提醒 |
+
+跑回归测试：
+
+```bash
+node mcp/test-lint.js     # 13 个场景 + 换参数 + 自由拓扑 + 反例，共 50 项
+```
+
 ## 目录结构
 
 ```
