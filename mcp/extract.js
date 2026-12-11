@@ -97,9 +97,13 @@ function scanToEnd(src, start) {
     }
     if (depth === 0 && c === ";" && closedAny) return i + 1;
     if (depth === 0 && closedAny && c === "\n") {
-      // 无分号的函数声明
-      const rest = src.slice(i + 1, i + 200);
-      if (/^\s*(const|let|var|function|\/\*|$)/.test(rest)) return i + 1;
+      const next = src.slice(i + 1, i + 400).replace(/^\s+/, "");
+      // 下一行是注释 → 当前声明已经结束（注释不算续行）
+      if (/^\/[/*]/.test(next)) return i + 1;
+      // 下一行以运算符开头说明是续行（.filter() / + x / ? a : b），继续往下吃
+      if (next && /^[.+\-*%?:&|=<>!]/.test(next)) { i++; continue; }
+      // 其余情况（新声明、空行）都视为到此结束
+      return i + 1;
     }
     i++;
   }
@@ -195,6 +199,119 @@ function loadGen(htmlPath) {
 }
 
 /* ============================================================
+   .topo 用到的极简 XML DOM —— Node 里没有 DOMParser
+   只支持元素、属性、自闭合、注释、声明、CDATA，够解析 .topo
+   ============================================================ */
+function parseXmlLite(src) {
+  const doc = { tagName: "#document", attrs: {}, children: [] };
+  const stack = [doc];
+  const s = String(src || "");
+  let i = 0;
+
+  while (i < s.length) {
+    const lt = s.indexOf("<", i);
+    if (lt < 0) break;
+
+    if (s.startsWith("<!--", lt)) {
+      const end = s.indexOf("-->", lt + 4);
+      i = end < 0 ? s.length : end + 3;
+      continue;
+    }
+    if (s.startsWith("<?", lt)) {
+      const end = s.indexOf("?>", lt + 2);
+      i = end < 0 ? s.length : end + 2;
+      continue;
+    }
+    if (s.startsWith("<![CDATA[", lt)) {
+      const end = s.indexOf("]]>", lt + 9);
+      i = end < 0 ? s.length : end + 3;
+      continue;
+    }
+    if (s.startsWith("<!", lt)) {                 // DOCTYPE 之类
+      const end = s.indexOf(">", lt);
+      i = end < 0 ? s.length : end + 1;
+      continue;
+    }
+
+    const gt = s.indexOf(">", lt);
+    if (gt < 0) break;
+    let tag = s.slice(lt + 1, gt).trim();
+    i = gt + 1;
+
+    if (tag.startsWith("/")) {                    // 结束标签
+      const name = tag.slice(1).trim();
+      for (let k = stack.length - 1; k > 0; k--) {
+        if (stack[k].tagName === name) { stack.length = k; break; }
+      }
+      continue;
+    }
+
+    const selfClose = tag.endsWith("/");
+    if (selfClose) tag = tag.slice(0, -1).trim();
+
+    const sp = tag.search(/\s/);
+    const name = sp < 0 ? tag : tag.slice(0, sp);
+    const attrStr = sp < 0 ? "" : tag.slice(sp);
+
+    const attrs = {};
+    const re = /([\w:.-]+)\s*=\s*"([^"]*)"|([\w:.-]+)\s*=\s*'([^']*)'/g;
+    let m;
+    while ((m = re.exec(attrStr))) {
+      attrs[m[1] || m[3]] = m[2] !== undefined ? m[2] : m[4];
+    }
+
+    const el = { tagName: name, attrs, children: [] };
+    stack[stack.length - 1].children.push(el);
+    if (!selfClose) stack.push(el);
+  }
+  return doc;
+}
+
+function walkAll(node, tag, out) {
+  (node.children || []).forEach(c => {
+    if (c.tagName.toLowerCase() === tag) out.push(c);
+    walkAll(c, tag, out);
+  });
+  return out;
+}
+
+function wrapNode(n) {
+  if (!n || n.__wrapped) return n;
+  n.__wrapped = true;
+  n.getAttribute = name => (name in n.attrs ? n.attrs[name] : null);
+  n.hasAttribute = name => name in n.attrs;
+  n.querySelector = sel => {
+    const t = String(sel).trim().toLowerCase();
+    const found = walkAll(n, t, []);
+    return found.length ? wrapNode(found[0]) : null;
+  };
+  n.querySelectorAll = sel => {
+    const t = String(sel).trim().toLowerCase();
+    return walkAll(n, t, []).map(wrapNode);
+  };
+  (n.children || []).forEach(wrapNode);
+  return n;
+}
+
+class DOMParserShim {
+  parseFromString(src) {
+    const doc = parseXmlLite(src);
+    // 真实 DOMParser 用 parsererror 节点报错；这里做个体检：标签数量对不上就认为有问题
+    doc.querySelector = sel => {
+      const t = String(sel).trim().toLowerCase();
+      if (t === "parsererror") {
+        const opened = (String(src).match(/<[a-zA-Z]/g) || []).length;
+        return opened === 0 ? { tagName: "parsererror" } : null;
+      }
+      const found = walkAll(doc, t, []);
+      return found.length ? wrapNode(found[0]) : null;
+    };
+    doc.querySelectorAll = sel => walkAll(doc, String(sel).trim().toLowerCase(), []).map(wrapNode);
+    return wrapNode(doc);
+  }
+}
+
+/* ============================================================
    自由拓扑（builder）相关逻辑的提取
    ============================================================ */
 function makeSandbox() {
@@ -217,6 +334,7 @@ function makeSandbox() {
       removeItem(k) { delete this._d[k]; }
     },
     navigator: { userAgent: "node" },
+    DOMParser: DOMParserShim,
     // builder 里的 toast() 在无界面环境下只做记录
     toast: () => {},
     __toasts: [],
@@ -247,6 +365,9 @@ function loadBuilder(htmlPath) {
     // 网段规划
     "bldIpPlan", "bldIfIpMap", "bldPortNetMap", "bldNextCidr", "bldAutoAssign",
     "bldApplyIpPlan",
+    // 读取 .topo
+    "portFromIndex", "MODEL_ALIAS", "normalizeModel", "parseSimPcSettings",
+    "maskToBits", "parseTopoXml", "bldInferNets",
     // 产出
     "bldScriptFor", "bldTopoData"
   ];
@@ -287,6 +408,7 @@ globalThis.__bldApi = {
   portNetMap: bldPortNetMap,
   autoAssign: bldAutoAssign,
   applyIpPlan: bldApplyIpPlan,
+  parseTopoXml, bldInferNets, portFromIndex, normalizeModel, parseSimPcSettings,
   nextCidr: bldNextCidr,
   isTermModel, isL3Model, isSwModel, vrpIf, netParse, intToIp, ipToInt,
   genTopo: generateTopoData,

@@ -582,11 +582,8 @@ function toolBuildTopology(args) {
       }
     }
     if (!n.cidr) n.cidr = "192.168.250.0/24";
-    // 纯二层交换机场景里，VLAN 默认取网段第三段的尾数，方便区分
-    if (!n.vlan) {
-      const m = /192\.168\.(\d+)\./.exec(n.cidr);
-      n.vlan = m ? String(Number(m[1]) / 10 | 0) : "";
-    }
+    // VLAN 按「网段序号 × 10」取，和网页端 IP 规划里的规则一致
+    if (!n.vlan) n.vlan = String((allNets.indexOf(n) + 1) * 10);
   });
 
   b.reset(nodes, edges, allNets);
@@ -686,6 +683,110 @@ function toolPlanSubnets(args) {
       map[k].ip + " " + map[k].mask);
   });
   return lines.join("\n");
+}
+
+/* 7.5 读取已有的 .topo，还原成拓扑并可选生成配置 */
+function toolReadTopo(args) {
+  const file = args.file || args.path;
+  if (!file) throw new Error("需要给 file：.topo 文件的绝对路径");
+  if (!fs.existsSync(file)) throw new Error("找不到文件：" + file);
+
+  const b = bld();
+  const text = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");
+
+  let parsed;
+  try {
+    parsed = b.parseTopoXml(text);
+  } catch (e) {
+    throw new Error("解析失败：" + e.message);
+  }
+
+  const { devices, links, unknown } = parsed;
+  if (!devices.length) {
+    throw new Error("文件里没有可识别的设备" +
+      (unknown.length ? "（型号不支持：" + [...new Set(unknown)].join(", ") + "）" : ""));
+  }
+
+  // 名字去重
+  const seen = new Set();
+  devices.forEach(d => {
+    const base = d.name;
+    let k = 2;
+    while (seen.has(d.name)) d.name = base + "_" + (k++);
+    seen.add(d.name);
+  });
+
+  const nodes = devices.map((d, i) => ({
+    id: "n" + (i + 1),
+    seq: i + 1,
+    name: d.name,
+    model: d.model,
+    x: d.x, y: d.y,
+    ip: d.ip || "",
+    mask: d.mask || "255.255.255.0",
+    gw: d.gw || "",
+    ifIp: {},
+    aiConfig: "",
+    comPort: d.comPort || 0
+  }));
+
+  const nodeOf = {};
+  devices.forEach((d, i) => { if (!nodeOf[d.topoId]) nodeOf[d.topoId] = nodes[i]; });
+
+  const edges = [];
+  links.forEach(l => {
+    const a = nodeOf[l.a.topoId], bb = nodeOf[l.b.topoId];
+    if (!a || !bb || a === bb) return;
+    if (edges.some(e => e.a === a.id && e.pa === l.pa && e.b === bb.id && e.pb === l.pb)) return;
+    edges.push({ a: a.id, pa: l.pa, b: bb.id, pb: l.pb, net: "" });
+  });
+
+  b.reset(nodes, edges, []);
+  const netCount = b.bldInferNets();
+
+  const lines = [];
+  lines.push("# 读取 " + path.basename(file));
+  lines.push("");
+  lines.push("设备 " + nodes.length + " 台，链路 " + edges.length + " 条" +
+    (netCount ? "，认出 " + netCount + " 个网段" : ""));
+  if (unknown.length) lines.push("跳过不支持的型号：" + [...new Set(unknown)].join(", "));
+  lines.push("");
+  lines.push("设备：");
+  nodes.forEach(n => {
+    lines.push("  " + n.name.padEnd(14) + n.model.padEnd(10) +
+      (n.comPort ? ":" + n.comPort : "      ") +
+      (n.ip ? "  " + n.ip + "/" + n.mask + (n.gw ? " gw " + n.gw : "") : ""));
+  });
+  lines.push("");
+  lines.push("连线：");
+  edges.forEach(e => {
+    const a = nodes.find(n => n.id === e.a);
+    const bb = nodes.find(n => n.id === e.b);
+    const net = b.state.nets.find(x => x.id === e.net);
+    lines.push("  " + a.name + " " + e.pa + "  <->  " + bb.name + " " + e.pb +
+      (net ? "   [" + net.cidr + " vlan " + net.vlan + "]" : ""));
+  });
+  if (b.state.nets.length) {
+    lines.push("");
+    lines.push("网段（从终端地址反推）：");
+    b.state.nets.forEach(n => {
+      lines.push("  " + n.id.padEnd(8) + n.cidr.padEnd(20) + "vlan " + n.vlan);
+    });
+  }
+
+  const out = { text: lines.join("\n"), file, devices: nodes.length, links: edges.length };
+
+  if (args.with_config) {
+    const chunks = [lines.join("\n"), "", "==================== 配置 ===================="];
+    nodes.forEach(n => {
+      chunks.push("");
+      chunks.push("/* ========== " + n.name + " (" + n.model + ") ========== */");
+      chunks.push(normalizeConfig(n.model, b.scriptFor(n)));
+    });
+    out.text = chunks.join("\n");
+  }
+
+  return out;
 }
 
 /* 8. 扫描在线设备 */
@@ -940,6 +1041,19 @@ const TOOLS = [
       required: ["devices", "links"]
     },
     handler: toolPlanSubnets
+  },
+  {
+    name: "read_topo",
+    description: "读取已有的 eNSP .topo 文件，还原设备、端口、连线和终端 IP，并从终端地址反推网段。传 with_config 可同时生成每台设备的配置。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file: { type: "string", description: ".topo 文件的绝对路径" },
+        with_config: { type: "boolean", description: "是否顺带生成每台设备的配置，默认 false" }
+      },
+      required: ["file"]
+    },
+    handler: toolReadTopo
   },
   {
     name: "scan_devices",

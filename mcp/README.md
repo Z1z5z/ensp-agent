@@ -16,6 +16,7 @@
 | `generate_topo` | 按场景生成 eNSP 可打开的 `.topo` |
 | `build_topology` | 自由搭拓扑：给设备和连线，自动分配端口、规划网段、生成全部配置、导出 `.topo` |
 | `plan_subnets` | 只做网段与接口地址规划 |
+| `read_topo` | 读取已有的 `.topo`，还原设备/端口/连线/终端 IP，反推网段，可顺带生成配置 |
 | `scan_devices` | 扫本机 2000-2099，看哪些设备已开机 |
 | `execute_script` | 把命令下发到一台设备，返回真实回显 |
 | `deploy_topology` | 多台设备一次性下发 |
@@ -63,6 +64,21 @@ deploy_topology(topo_file=".../out/xxx.topo", plan=[
   {device:"SW1", commands:[...]}
 ])
 ```
+
+手上已经有现成拓扑时，反过来读：
+
+> 读一下我这个 WLAN 实验的 .topo，把每台设备的配置生成出来
+
+对应 `read_topo`，它会还原设备、端口、连线和终端 IP，按二层连通域反推出网段，
+再据此生成接口地址。加 `with_config: true` 直接把配置一起输出。
+
+```
+read_topo(file="C:/.../WLAN实验拓扑.topo", with_config=true)
+```
+
+注意：`.topo` 里只存拓扑和终端地址，**不存设备配置**。所以读回来的路由器/交换机
+配置是根据「网段 + 拓扑」重新推的，不是你原来敲的那份。要保留原配置请从设备上
+`display current-configuration` 导出。
 
 ## 生成的文件
 

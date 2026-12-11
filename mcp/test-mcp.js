@@ -58,7 +58,7 @@ function check(label, cond, detail) {
 
   console.log("\n[2] tools/list");
   const list = await rpc("tools/list", {});
-  check("10 个工具", list.result.tools.length === 10, list.result.tools.map(t => t.name).join(","));
+  check("11 个工具", list.result.tools.length === 11, list.result.tools.map(t => t.name).join(","));
   check("每个工具都有 inputSchema", list.result.tools.every(t => t.inputSchema && t.inputSchema.type === "object"));
 
   console.log("\n[3] list_scenarios");
@@ -157,23 +157,41 @@ function check(label, cond, detail) {
   check("列出网段", /网段：/.test(txt(ps)));
   check("列出接口地址", /192\.168\.10\.1\s+255\.255\.255\.0/.test(txt(ps)), txt(ps));
 
-  console.log("\n[12] scan_devices");
+  console.log("\n[12] read_topo");
+  const SAMPLE = "C:/Users/Zzz/WorkBuddy AI/2026-12-10-08-53-31/实验11_WLAN1/WLAN实验拓扑.topo";
+  const rt = await call("read_topo", { file: SAMPLE });
+  const rtt = txt(rt);
+  check("读到 13 台设备", /设备 13 台/.test(rtt), rtt.slice(0, 200));
+  check("读到 12 条链路", /链路 12 条/.test(rtt));
+  check("端口名已还原", /Acc-PoE GE0\/0\/1\s+<->\s+AP1 GE0\/0\/0/.test(rtt), rtt.slice(0, 600));
+  check("反推出网段", /192\.168\.20\.0\/24/.test(rtt));
+  check("带出 console 端口", /AR1-Export\s+AR2220\s+:2001/.test(rtt), rtt);
+
+  const rtCfg = await call("read_topo", { file: SAMPLE, with_config: true });
+  const rtCfgT = txt(rtCfg);
+  check("with_config 生成配置", /sysname Core-SW/.test(rtCfgT), rtCfgT.slice(-400));
+  check("配置里带 ip address", /ip address \d+\.\d+\.\d+\.\d+/.test(rtCfgT));
+
+  const rtBad = await call("read_topo", { file: "C:/nope/nothere.topo" });
+  check("文件不存在报错", rtBad.result.isError && /找不到文件/.test(txt(rtBad)));
+
+  console.log("\n[13] scan_devices");
   const sd = await call("scan_devices", { from: 3000, to: 3010 });
   check("扫描有返回（不再被提前截断）", /扫到|没扫到/.test(txt(sd)), txt(sd));
 
-  console.log("\n[13] execute_script 错误路径");
+  console.log("\n[14] execute_script 错误路径");
   const esBad = await call("execute_script", { commands: ["display version"] });
   check("缺端口时给出明确提示", esBad.result.isError && /port/.test(txt(esBad)));
   const esRefused = await call("execute_script", { port: 3999, commands: ["display version"] });
   check("端口无监听时报连接失败", esRefused.result.isError && /没有监听|超时/.test(txt(esRefused)), txt(esRefused));
 
-  console.log("\n[14] 未知方法与未知工具");
+  console.log("\n[15] 未知方法与未知工具");
   const unk = await rpc("tools/call", { name: "no_such_tool", arguments: {} });
   check("未知工具返回错误", unk.error && unk.error.code === -32602);
   const unkM = await rpc("bogus/method", {});
   check("未知方法返回 -32601", unkM.error && unkM.error.code === -32601);
 
-  console.log("\n[15] ping");
+  console.log("\n[16] ping");
   const pg = await rpc("ping", {});
   check("ping 有响应", pg.result !== undefined);
 

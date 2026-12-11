@@ -340,6 +340,10 @@ body.builder-mode .builder{display:grid}
   background-image:radial-gradient(circle, var(--border) 1px, transparent 1px);
   background-size:24px 24px;
 }
+.bld-canvas.drop-hot{
+  box-shadow:inset 0 0 0 2px var(--accent);
+  background-color:var(--accent-soft);
+}
 #bldSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 
 .node{
@@ -732,8 +736,10 @@ body.builder-mode .builder{display:grid}
     <div class="bld-tools">
       <button class="btn sm" id="bldLinkBtn">连线</button>
       <button class="btn sm" id="bldIpBtn">IP 规划</button>
+      <button class="btn sm" id="bldReadBtn" title="读取已有的 .topo 文件，还原设备与连线">读取 .topo</button>
       <button class="btn sm" id="bldDelBtn">删除选中</button>
       <button class="btn sm" id="bldClearBtn">清空</button>
+      <input type="file" id="bldTopoFile" accept=".topo,.xml" hidden>
       <span class="bld-hint" id="bldHint">从左侧点设备加入画布</span>
     </div>
     <div class="bld-canvas" id="bldCanvas">
@@ -2327,6 +2333,351 @@ function portIndex(model, port) {
   return Math.max(0, Math.min(prof.count - 1, n - prof.first));
 }
 
+/* ---------- 读取 .topo：把文件还原成画布 ---------- */
+
+// eNSP 内部端口索引 -> 端口名，portIndex 的逆运算
+function portFromIndex(model, idx) {
+  const prof = DEVICE_PROFILE[model] || DEVICE_PROFILE.PC;
+  const spec = PORT_SPEC[model] || PORT_SPEC.PC;
+  const i = Math.max(0, Number(idx) || 0);
+  if (prof.count === 1) return spec.prefix + spec.first;
+  if (model === "USG6000V") {
+    // 索引 0 是 GE0/0/0，之后 GE1/0/0 起依次 +1
+    if (i === 0) return "GE0/0/0";
+    return "GE1/0/" + (i - 1);
+  }
+  return spec.prefix + (spec.first + i);
+}
+
+// 真实 .topo 里的型号不一定都在支持列表，做一层归一
+const MODEL_ALIAS = {
+  HUB: "Hub", HUB2: "Hub", SIMPC: "PC", SIMSERVER: "Server",
+  AR1220: "AR2220", AR1220V: "AR2220", AR2240: "AR2220", AR1220W: "AR2220",
+  AC6005: "AC6605", AC6005V: "AC6605",
+  AP6010: "AP4030", AP6050: "AP4030", AP7050: "AP4030",
+  USG6000: "USG6000V"
+};
+
+function normalizeModel(raw) {
+  const m = String(raw || "").trim();
+  if (!m) return null;
+  if (DEVICE_PROFILE[m]) return m;
+  const up = m.toUpperCase();
+  if (MODEL_ALIAS[up]) return MODEL_ALIAS[up];
+  if (/^AR/.test(up)) return "AR2220";
+  if (/^USG/.test(up)) return "USG6000V";
+  if (/^AC/.test(up)) return "AC6605";
+  if (/^AP/.test(up)) return "AP4030";
+  if (/^S\d/.test(up)) return "S5700";
+  if (/HUB/i.test(up)) return "Hub";
+  if (/SERVER/i.test(up)) return "Server";
+  if (/CLIENT/i.test(up)) return "Client";
+  if (/^STA/.test(up)) return "STA";
+  if (/^PC/.test(up)) return "PC";
+  return null;
+}
+
+// 从 PC/Client/STA 的 settings 里抠出地址
+function parseSimPcSettings(s) {
+  const str = String(s || "");
+  const get = k => {
+    const m = new RegExp("-" + k + "\\s+(\\S+)").exec(str);
+    return m ? m[1] : "";
+  };
+  const zero = v => !v || v === "0.0.0.0" || v === "::";
+  const ip = get("simpc_ip");
+  const mask = get("simpc_mask");
+  const gw = get("simpc_gateway");
+  if (zero(ip)) {
+    return { ip: "", mask: "255.255.255.0", gw: "", dhcp: get("simpc_dhcp_state") === "1" };
+  }
+  return {
+    ip,
+    mask: zero(mask) ? "255.255.255.0" : mask,
+    gw: zero(gw) ? "" : gw,
+    dhcp: false
+  };
+}
+
+// 掩码位数，供 netParse 用
+function maskToBits(mask) {
+  const n = ipToInt(mask);
+  if (n == null) return 24;
+  let bits = 0;
+  for (let i = 31; i >= 0; i--) {
+    if ((n >>> i) & 1) bits++;
+    else break;
+  }
+  return bits || 24;
+}
+
+/**
+ * 解析 .topo 文本，返回 { devices, links, unknown }
+ * devices: [{ topoId, name, model, rawModel, x, y, comPort, ip, mask, gw }]
+ * links:   [{ a, b, pa, pb }]  a/b 是 devices 里的对象引用
+ */
+function parseTopoXml(text) {
+  const src = String(text || "");
+  if (!src.trim()) throw new Error("文件是空的");
+
+  const doc = new DOMParser().parseFromString(src, "text/xml");
+  if (doc.querySelector("parsererror")) {
+    throw new Error("不是合法 XML，确认选的是 eNSP 的 .topo 文件");
+  }
+
+  const devEls = Array.prototype.slice.call(doc.querySelectorAll("dev"));
+  if (!devEls.length) {
+    throw new Error("文件里没有 <dev> 节点，可能不是拓扑文件");
+  }
+
+  const byId = {};
+  const devices = [];
+  const unknown = [];
+
+  devEls.forEach(el => {
+    const rawModel = el.getAttribute("model") || "";
+    const model = normalizeModel(rawModel);
+    if (!model) { unknown.push(rawModel || "(空)"); return; }
+
+    const d = {
+      topoId: el.getAttribute("id") || ("dev" + devices.length),
+      name: (el.getAttribute("name") || "").trim() || (model + (devices.length + 1)),
+      model,
+      rawModel,
+      x: Number(el.getAttribute("cx")) || 0,
+      y: Number(el.getAttribute("cy")) || 0,
+      comPort: Number(el.getAttribute("com_port")) || 0,
+      settings: el.getAttribute("settings") || ""
+    };
+
+    if (isTermModel(model) && model !== "AP4030") {
+      const pc = parseSimPcSettings(d.settings);
+      d.ip = pc.ip; d.mask = pc.mask; d.gw = pc.gw; d.dhcp = pc.dhcp;
+    } else {
+      d.ip = ""; d.mask = "255.255.255.0"; d.gw = ""; d.dhcp = false;
+    }
+
+    // 同一个 id 出现多次时保持首个，避免连线串味
+    if (!byId[d.topoId]) byId[d.topoId] = d;
+    devices.push(d);
+  });
+
+  const links = [];
+  Array.prototype.slice.call(doc.querySelectorAll("line")).forEach(el => {
+    const a = byId[el.getAttribute("srcDeviceID")];
+    const b = byId[el.getAttribute("destDeviceID")];
+    if (!a || !b) return;
+    const pair = el.querySelector("interfacePair");
+    if (!pair) return;
+    const si = Number(pair.getAttribute("srcIndex")) || 0;
+    const ti = Number(pair.getAttribute("tarIndex")) || 0;
+    links.push({
+      a, b,
+      pa: portFromIndex(a.model, si),
+      pb: portFromIndex(b.model, ti)
+    });
+  });
+
+  return { devices, links, unknown };
+}
+
+/**
+ * 从终端的静态地址反推网段，按二层连通域挂到链路上。
+ * 交换机（含 Hub）把链路桥接成同一个广播域，同一个域共用一个网段。
+ */
+function bldInferNets() {
+  if (!bld.edges.length) return 0;
+
+  const parent = bld.edges.map((_, i) => i);
+  const find = i => {
+    while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; }
+    return i;
+  };
+  const union = (i, j) => { const a = find(i), c = find(j); if (a !== c) parent[a] = c; };
+
+  const swEdges = {};
+  bld.edges.forEach((e, i) => {
+    [e.a, e.b].forEach(nid => {
+      const n = bldNode(nid);
+      if (n && isSwModel(n.model)) (swEdges[nid] || (swEdges[nid] = [])).push(i);
+    });
+  });
+  Object.keys(swEdges).forEach(nid => {
+    const arr = swEdges[nid];
+    for (let k = 1; k < arr.length; k++) union(arr[0], arr[k]);
+  });
+
+  // 每个连通域挑一个带静态地址的终端当基准
+  const domainCidr = {};
+  bld.edges.forEach((e, i) => {
+    [e.a, e.b].forEach(nid => {
+      const n = bldNode(nid);
+      if (!n || !isTermModel(n.model) || n.model === "AP4030") return;
+      if (!n.ip || !ipToInt(n.ip)) return;
+      const r = find(i);
+      if (domainCidr[r]) return;
+      const p = netParse(n.ip + "/" + maskToBits(n.mask));
+      if (p) domainCidr[r] = intToIp(p.netAddr) + "/" + p.bits;
+    });
+  });
+
+  const roots = [...new Set(bld.edges.map((_, i) => find(i)))];
+  const used = new Set();
+  let seq = 1;
+  const nets = [];
+  const netOfRoot = {};
+
+  roots.forEach(r => {
+    let cidr = domainCidr[r] || "";
+    if (!cidr) {
+      for (let k = seq; k < 250; k++) {
+        const c = "192.168." + (k * 10) + ".0/24";
+        if (!used.has(c)) { cidr = c; seq = k + 1; break; }
+      }
+      if (!cidr) cidr = "192.168.250.0/24";
+    }
+    used.add(cidr);
+    const id = "net" + (nets.length + 1);
+    // VLAN 沿用「网段序号 × 10」，和 IP 规划里自动加网段的规则保持一致，避免撞号
+    nets.push({ id, name: "", cidr, vlan: String((nets.length + 1) * 10) });
+    netOfRoot[r] = id;
+  });
+
+  bld.edges.forEach((e, i) => { e.net = netOfRoot[find(i)] || ""; });
+  bld.nets = nets;
+  return nets.length;
+}
+
+// 把导入的坐标整体缩放平移，保证所有设备都落在画布可见范围内
+function fitNodesToCanvas(nodes) {
+  if (!nodes.length) return;
+  const W = (elBldCanvas && elBldCanvas.clientWidth) || 900;
+  const H = (elBldCanvas && elBldCanvas.clientHeight) || 560;
+  const padX = 92, padY = 72;
+
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  nodes.forEach(n => {
+    if (n.x < minX) minX = n.x;
+    if (n.x > maxX) maxX = n.x;
+    if (n.y < minY) minY = n.y;
+    if (n.y > maxY) maxY = n.y;
+  });
+  if (!isFinite(minX)) return;
+
+  const bw = maxX - minX;
+  const bh = maxY - minY;
+
+  // 单点或一排的情况不用按比例缩，直接居中留白
+  const availW = Math.max(120, W - padX * 2);
+  const availH = Math.max(120, H - padY * 2);
+  let k = 1;
+  if (bw > availW || bh > availH) {
+    k = Math.min(availW / Math.max(bw, 1), availH / Math.max(bh, 1));
+  }
+  k = Math.max(0.4, Math.min(1, k));   // 别缩到看不清
+
+  // 缩放后整体居中
+  const offX = padX + Math.max(0, (availW - bw * k) / 2);
+  const offY = padY + Math.max(0, (availH - bh * k) / 2);
+
+  nodes.forEach(n => {
+    n.x = offX + (n.x - minX) * k;
+    n.y = offY + (n.y - minY) * k;
+  });
+}
+
+// 把解析结果落到画布上
+function importTopo(text, fileName) {
+  let parsed;
+  try { parsed = parseTopoXml(text); }
+  catch (e) { toast("读取失败：" + e.message); return false; }
+
+  const { devices, links, unknown } = parsed;
+  if (!devices.length) {
+    toast("没读到可用设备" + (unknown.length ? "（型号不支持：" + [...new Set(unknown)].join(", ") + "）" : ""));
+    return false;
+  }
+  if (bld.nodes.length && !confirm("画布上已有 " + bld.nodes.length + " 台设备，读取会覆盖。继续？")) {
+    return false;
+  }
+
+  // 坐标：eNSP 存了 cx/cy 就直接用；全是 0 就自动排版
+  const noPos = devices.every(d => !d.x && !d.y);
+  const cols = Math.max(1, Math.ceil(Math.sqrt(devices.length)));
+  const nodes = devices.map((d, i) => ({
+    id: "n" + (i + 1),
+    name: d.name,
+    model: d.model,
+    x: noPos ? 140 + (i % cols) * 160 : d.x,
+    y: noPos ? 110 + Math.floor(i / cols) * 140 : d.y,
+    ip: d.ip || "",
+    mask: d.mask || "255.255.255.0",
+    gw: d.gw || "",
+    ifIp: {},
+    aiConfig: "",
+    comPort: d.comPort || 0
+  }));
+
+  // 名字去重，否则导出会被拦
+  const seen = new Set();
+  nodes.forEach(n => {
+    const base = n.name;
+    let k = 2;
+    while (seen.has(n.name)) n.name = base + "_" + (k++);
+    seen.add(n.name);
+  });
+
+  // eNSP 里的坐标是它自己的画布尺度，缩放到当前画布，避免设备跑到视野外
+  fitNodesToCanvas(nodes);
+
+  const nodeOf = {};
+  devices.forEach((d, i) => { if (!nodeOf[d.topoId]) nodeOf[d.topoId] = nodes[i]; });
+
+  const edges = [];
+  links.forEach(l => {
+    const a = nodeOf[l.a.topoId], b = nodeOf[l.b.topoId];
+    if (!a || !b || a === b) return;
+    // 同一对端口重复出现时只留一条
+    if (edges.some(e => e.a === a.id && e.pa === l.pa && e.b === b.id && e.pb === l.pb)) return;
+    edges.push({ a: a.id, pa: l.pa, b: b.id, pb: l.pb, net: "" });
+  });
+
+  bld.nodes = nodes;
+  bld.edges = edges;
+  bld.nets = [];
+  bld.sel = null;
+  bld.linkFrom = null;
+  bld.mode = "select";
+  bld.seq = nodes.length + 1;
+  if (elBldLinkBtn) elBldLinkBtn.classList.remove("on");
+
+  const netCount = bldInferNets();
+
+  bldRender();
+  bldSave();
+
+  const parts = [
+    (fileName || "拓扑") + "：" + nodes.length + " 台设备、" + edges.length + " 条链路"
+  ];
+  if (netCount) parts.push("认出 " + netCount + " 个网段");
+  if (unknown.length) parts.push("跳过不支持的型号 " + [...new Set(unknown)].join("/"));
+  toast(parts.join("，"));
+  return true;
+}
+
+// 读取文件：按 UTF-8 读，失败再退回 GBK（老 eNSP 偶尔存成 ANSI）
+async function readTopoFile(file) {
+  const buf = await file.arrayBuffer();
+  let text = "";
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+  } catch (e) {
+    try { text = new TextDecoder("gbk").decode(buf); }
+    catch (e2) { text = new TextDecoder("utf-8").decode(buf); }
+  }
+  return text.replace(/^\uFEFF/, "");
+}
+
 function xmlEsc(s) {
   return String(s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -3260,8 +3611,36 @@ function bldRenderEdges() {
   const h = elBldCanvas.clientHeight || 560;
   elBldSvg.setAttribute("viewBox", "0 0 " + w + " " + h);
 
+  // 一个节点接的口多时，标签沿各自的连线错开落点，否则同角度的会叠成一团
+  const dirOf = {};
+  bld.edges.forEach((e, i) => {
+    [[e.a, e.b], [e.b, e.a]].forEach(([sid, oid]) => {
+      const s = bldNode(sid), o = bldNode(oid);
+      if (!s || !o) return;
+      (dirOf[sid] || (dirOf[sid] = [])).push({
+        key: i + "|" + sid,
+        ang: Math.atan2(o.y - s.y, o.x - s.x),
+        dist: Math.hypot(o.x - s.x, o.y - s.y) || 1
+      });
+    });
+  });
+
+  // 每个标签离本端设备多远
+  const labelT = {};
+  Object.keys(dirOf).forEach(sid => {
+    const arr = dirOf[sid];
+    const many = arr.length >= 5;                 // 口少就统一贴边，不用错开
+    if (many) arr.sort((p, q) => p.ang - q.ang);
+    arr.forEach((it, k) => {
+      const base = 43;                            // 节点框半宽 + 一点余量
+      labelT[it.key] = many
+        ? Math.max(base, Math.min(it.dist * (0.16 + k * 0.055), it.dist * 0.62))
+        : base;
+    });
+  });
+
   let out = "";
-  bld.edges.forEach(e => {
+  bld.edges.forEach((e, ei) => {
     const a = bldNode(e.a), b = bldNode(e.b);
     if (!a || !b) return;
     const hot = bld.sel === e.a || bld.sel === e.b || bld.linkFrom === e.a || bld.linkFrom === e.b;
@@ -3282,11 +3661,10 @@ function bldRenderEdges() {
       Math.abs(vx) < 1e-6 ? 1e6 : 31 / Math.abs(vx),
       Math.abs(vy) < 1e-6 ? 1e6 : 17 / Math.abs(vy)
     );
-    const place = (px, py, vx, vy, sign, text) => {
-      const tEdge = edgeDist(vx, vy) + 12;
+    const place = (px, py, vx, vy, sign, text, t) => {
       const vOff = 10 * sign;
-      const lx = px + vx * tEdge + nx * vOff;
-      const ly = py + vy * tEdge + ny * vOff + 3;
+      const lx = px + vx * t + nx * vOff;
+      const ly = py + vy * t + ny * vOff + 3;
       const anchor = vx > 0.06 ? "start" : (vx < -0.06 ? "end" : "middle");
       return '<text x="' + lx + '" y="' + ly + '" text-anchor="' + anchor +
         '" font-size="9.5" font-family="ui-monospace,Consolas,monospace"' +
@@ -3296,8 +3674,8 @@ function bldRenderEdges() {
 
     // 连线较短时两端上下错开，防止互相压住
     const flip = dist < 150 ? -1 : 1;
-    out += place(a.x, a.y, ux, uy, flip, e.pa);
-    out += place(b.x, b.y, -ux, -uy, -flip, e.pb);
+    out += place(a.x, a.y, ux, uy, flip, e.pa, labelT[ei + "|" + e.a] || 43);
+    out += place(b.x, b.y, -ux, -uy, -flip, e.pb, labelT[ei + "|" + e.b] || 43);
   });
   elBldSvg.innerHTML = out;
 }
@@ -4109,6 +4487,56 @@ document.getElementById("bldClearBtn").addEventListener("click", () => {
   bld.nodes = []; bld.edges = []; bld.sel = null; bld.linkFrom = null;
   bldRender();
   bldSave();
+});
+
+/* ---------- 读取 .topo ---------- */
+const elBldReadBtn = document.getElementById("bldReadBtn");
+const elBldTopoFile = document.getElementById("bldTopoFile");
+
+elBldReadBtn.addEventListener("click", () => elBldTopoFile.click());
+
+elBldTopoFile.addEventListener("change", async () => {
+  const file = elBldTopoFile.files && elBldTopoFile.files[0];
+  elBldTopoFile.value = "";              // 同一个文件能重复读
+  if (!file) return;
+  try {
+    const text = await readTopoFile(file);
+    importTopo(text, file.name);
+  } catch (e) {
+    toast("读取失败：" + e.message);
+  }
+});
+
+// 直接把 .topo 拖进画布
+["dragenter", "dragover"].forEach(ev => {
+  elBldCanvas.addEventListener(ev, e => {
+    if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    elBldCanvas.classList.add("drop-hot");
+  });
+});
+["dragleave", "dragend"].forEach(ev => {
+  elBldCanvas.addEventListener(ev, e => {
+    if (e.target !== elBldCanvas) return;
+    elBldCanvas.classList.remove("drop-hot");
+  });
+});
+elBldCanvas.addEventListener("drop", async e => {
+  e.preventDefault();
+  elBldCanvas.classList.remove("drop-hot");
+  const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!file) return;
+  if (!/\.(topo|xml)$/i.test(file.name)) {
+    toast("只认 .topo 文件，拖进来的是 " + file.name);
+    return;
+  }
+  try {
+    const text = await readTopoFile(file);
+    importTopo(text, file.name);
+  } catch (err) {
+    toast("读取失败：" + err.message);
+  }
 });
 
 document.getElementById("bldTopoBtn").addEventListener("click", () => {
