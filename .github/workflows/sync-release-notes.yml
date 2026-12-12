@@ -1,0 +1,60 @@
+name: sync-release-notes
+
+# 把 .github/release-notes/<tag>.md 同步到对应的 GitHub Release。
+# 文件第一行是标题（# 开头），其余是正文。
+# 要改发布说明就改这个文件推上来，不用去网页上手动编辑。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/release-notes/**.md"
+      - ".github/workflows/sync-release-notes.yml"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要同步的标签，例如 v1.1.0"
+        required: true
+        default: "v1.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 找出要同步的版本
+        id: pick
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          set -e
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ]; then
+            tag=$(printf '%s' "$HEAD_MSG" | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)
+          fi
+          if [ -z "$tag" ]; then
+            f=$(git log -1 --name-only --pretty=format: -- '.github/release-notes/*.md' | grep -E '\.md$' | head -1)
+            [ -n "$f" ] && tag=$(basename "$f" .md)
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "选中版本: $tag"
+
+      - name: 同步到 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.pick.outputs.tag }}
+        run: |
+          set -e
+          note=".github/release-notes/${TAG}.md"
+          if [ ! -f "$note" ]; then echo "没有 $note，跳过"; exit 0; fi
+          title=$(head -1 "$note" | sed 's/^# *//')
+          tail -n +2 "$note" > /tmp/body.md
+          echo "标题: $title"
+          echo "正文: $(wc -c < /tmp/body.md) 字节"
+          gh release edit "$TAG" --title "$title" --notes-file /tmp/body.md
+          echo "已更新 $TAG"
