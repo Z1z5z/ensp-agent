@@ -4,6 +4,80 @@
 
 ---
 
+## v1.1.1 — 2026-12-13
+
+> 主题：**拿真拓扑反查**。把本机 57 个 `.topo`（含 eNSP 自带的官方实验拓扑）全部导入、
+> 逐台生成配置，再用 eNSP 安装目录里的 `commands.xml`（24914 条官方命令语法模板）逐条比对。
+
+### 修复
+
+- **AC6605 的物理口上配 IP，必报错**
+
+  AC6605 的物理口默认是二层口，直接 `ip address` 会被拒。原来把 AC 当成三层设备走
+  「物理口配地址」分支，现在改成和交换机一样：`vlan batch` → `interface VlanifN` 配地址
+  → 物理口 `port link-type access` + `port default vlan N`。
+
+- **AC6605 只生成一个 IP，没有任何无线配置**
+
+  原来只留一句注释「无线业务还需：vlan / dhcp / wlan / ...」。现在会按管理 VLAN 生成
+  让 AP 能上线的最小配置：
+
+  ```
+  capwap source interface Vlanif20
+  wlan
+   ap auth-mode no-auth
+   quit
+  ```
+
+  并注明按 SSID 还需补的 profile 链（regulatory-domain / ssid / security / vap / ap-group）。
+
+- **终端设备被生成了 `system-view` / `sysname`**
+
+  eNSP 的 PC / Server / Client / Laptop 没有命令行，地址是在图形界面里配的。
+  给它们发 `system-view` 既执行不了，还会让自检误报「缺少 save」。现在只输出说明注释。
+
+- **自检对终端 / AP / Hub 误报**
+
+  `vrpLint` 现在直接跳过 PC / Server / Client / Laptop / STA / AP / Hub——它们本来就没有
+  命令行，不该按 VRP 规则校验。57 个拓扑的 51 条误报全部消失。
+
+- **`Laptop` 机型不认识**
+
+  eNSP 里常用 Laptop 代替 PC，之前会被当作未知设备丢掉（本机 5 处），连带的链路和网段
+  也一起丢失。现已归一为 PC，同时补 `NOTEBOOK`。
+
+### 新增
+
+- **`mcp/test-cmdlib.js`：用官方命令库校验生成结果**
+
+  把 `commands.xml` 的语法模板编译成正则（`INTEGER<1-4094>` 这类同时校验数值范围），
+  再逐条比对生成出来的命令。
+
+  - 模板「命令头」≥2 个词 → 严格判定：生成的行必须匹配，否则算错
+  - 命令头只有 1 个词（`port` / `rule` / `stp`）→ 只用于确认，匹配不上不判错
+  - 命令头不在库里（`interface` / `ip address` / `save`）→ 跳过
+  - 没装 eNSP 或设了别的路径时自动跳过，不阻断测试
+
+### 验证结果
+
+| 项目 | 结果 |
+|---|---|
+| 参与校验的拓扑 | 57 个（含 eNSP `examples` 全部官方实验） |
+| 生成命令总行数 | 5002 行 |
+| 库内可判定命令 | 1444 行，**不匹配 0 行** |
+| 13 个场景自检 | 命令错误 0 |
+| 反例（`port default vlan 5000`、`stp mode foo`） | 均能被抓出 |
+
+### 已知限制
+
+- `Cloud`（4 处）、`FRSW`（帧中继交换机）、`MCS` 三种设备仍按未知处理，导入时会丢失，
+  穿过它们的链路也会断。帧中继的 `frame-relay pvc` 配置暂未支持。
+- `commands.xml` 只覆盖 S5700 / S3700，且**不含** `interface`、`vlan batch`、`ip address`、
+  `port trunk allow-pass`、`save` 等命令，所以「库内 0 不匹配」不等于全部命令都被验证过；
+  AR / AC / USG 的命令库在 eNSP 里是打包在虚拟机镜像中的，取不到。
+
+---
+
 ## v1.1.0 — 2026-12-12
 
 > 两件事：**接上 eNSP 的真实环境**（反向读取已有 `.topo`、读出每台设备每个接口的真实地址），

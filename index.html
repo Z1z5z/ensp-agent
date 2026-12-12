@@ -711,7 +711,7 @@ body.builder-mode .builder{display:grid}
       <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.4"/><circle cx="5" cy="18" r="2.4"/><circle cx="19" cy="18" r="2.4"/><path d="M12 7.4v4.2M10.6 13.4 6.4 16.2M13.4 13.4l4.2 2.8"/></svg>
     </div>
     <div>
-      <h1>eNSP 脚本生成器<span class="ver-tag" title="按 eNSP 1.3.00.100 的 VRP 语法核对">v1.1</span></h1>
+      <h1>eNSP 脚本生成器<span class="ver-tag" title="按 eNSP 1.3.00.100 的 VRP 语法核对">v1.1.1</span></h1>
       <p>华为 VRP 配置 · 路由 / 交换 / 防火墙 / 无线</p>
     </div>
   </div>
@@ -2467,6 +2467,10 @@ function vrpLint(script, model) {
   const mdl = String(model || "").trim();
   const lines = String(script || "").split(/\r?\n/);
 
+  // 终端（PC / Server / Client / Laptop / STA）、AP、Hub 没有命令行，
+  // 生成的只是说明文字，不参与命令校验，否则会误报「缺少 save」。
+  if (/^(PC|Server|Client|Laptop|STA)$/.test(mdl) || /^AP\d/.test(mdl) || mdl === "Hub") return issues;
+
   const isSwitch = /^S\d{4}$/.test(mdl) || mdl === "AC6605";
   const isFW = /^USG/.test(mdl);
   const plat = VRP_PLATFORM_RULES.find(r => r.test(mdl));
@@ -2627,6 +2631,7 @@ function portFromIndex(model, idx) {
 // 真实 .topo 里的型号不一定都在支持列表，做一层归一
 const MODEL_ALIAS = {
   HUB: "Hub", HUB2: "Hub", SIMPC: "PC", SIMSERVER: "Server",
+  LAPTOP: "PC", NOTEBOOK: "PC",
   AR1220: "AR2220", AR1220V: "AR2220", AR2240: "AR2220", AR1220W: "AR2220",
   AC6005: "AC6605", AC6005V: "AC6605",
   AP6010: "AP4030", AP6050: "AP4030", AP7050: "AP4030",
@@ -4966,18 +4971,22 @@ function bldScriptFor(n) {
     return lines.join("\n");
   }
 
-  lines.push("system-view");
-  lines.push("sysname " + n.name);
-
+  // 终端没有命令行：eNSP 里 PC / Server / Client / Laptop 都是图形界面配地址，
+  // 给它们生成 system-view / sysname 既执行不了，也会让自检误报「缺少 save」。
   if (isTermModel(n.model) && n.model !== "AP4030") {
-    lines.push("# 终端地址已写入 .topo 的启动参数，打开即生效：");
+    lines.push("# 终端没有命令行，地址在 eNSP 的图形界面里配，已写入 .topo 的启动参数：");
     lines.push("#   IP " + (n.ip || "DHCP 自动获取") +
       (n.ip ? " / " + n.mask + " / 网关 " + (n.gw || "-") : ""));
     return lines.join("\n");
   }
 
+  lines.push("system-view");
+  lines.push("sysname " + n.name);
+
   const ports = Object.keys(used);
-  const isSw = isSwModel(n.model);
+  // AC6605 的物理口默认是二层口，直接 ip address 会报错，必须走 Vlanif，
+  // 所以它和交换机一样按「端口划 VLAN + Vlanif 配地址」生成。
+  const isSw = isSwModel(n.model) || n.model === "AC6605";
 
   // 交换机：端口划 VLAN + Vlanif 配网关地址
   const swAccess = {};   // port -> vlan
@@ -5043,8 +5052,21 @@ function bldScriptFor(n) {
     lines.push("# security-policy rule name <name> ... action permit");
   }
   if (n.model === "AC6605") {
+    const acVlans = Object.keys(swVlanif);
     lines.push("#");
-    lines.push("# 无线业务还需：vlan / dhcp / wlan / capwap source interface / ap-group");
+    if (acVlans.length) {
+      const mgmt = acVlans[0];
+      lines.push("# 无线业务：让 AP 通过 CAPWAP 上线的最小配置");
+      lines.push("capwap source interface Vlanif" + mgmt);
+      lines.push("wlan");
+      lines.push(" ap auth-mode no-auth");
+      lines.push(" quit");
+      lines.push("# 按 SSID 还需补：regulatory-domain-profile name / ssid-profile name /");
+      lines.push("#               security-profile name / vap-profile name / ap-group name，");
+      lines.push("#               写法参考「AC + AP 无线组网」场景");
+    } else {
+      lines.push("# 无线业务还需：先给 AC 一个带 IP 的 Vlanif，再配 capwap source interface / ap-group");
+    }
   }
 
   lines.push("#");
