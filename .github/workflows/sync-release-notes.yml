@@ -58,7 +58,7 @@ jobs:
           fi
           if [ ! -f "$note" ]; then echo "没有 $note，跳过"; exit 0; fi
           title=$(head -1 "$note" | sed 's/^# *//')
-          tail -n +2 "$note" > /tmp/body.md
+          tail -n +2 "$note" | sed '/./,$!d' > /tmp/body.md   # 去掉正文开头的空行
           echo "标题: $title"
           echo "正文: $(wc -c < /tmp/body.md) 字节"
           gh release edit "$TAG" --title "$title" --notes-file /tmp/body.md
