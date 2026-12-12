@@ -6,8 +6,58 @@
 
 ## v1.1.0 — 2026-12-12
 
-> 主题：**命令正确性专项**。按本机 eNSP 1.3.00.100 的实际 VRP 版本重新核对全部生成逻辑，
-> 修掉三层交换 / AC / 防火墙「一配就报错」的根因，并新增命令自检器，让页面自己会挑错。
+> 两件事：**接上 eNSP 的真实环境**（反向读取已有 `.topo`、读出每台设备每个接口的真实地址），
+> 以及**命令正确性专项**（按本机 eNSP 1.3.00.100 的实际 VRP 版本重校全部生成逻辑，
+> 修掉三层交换 / AC / 防火墙「一配就报错」的根因，并新增命令自检器）。
+
+### 新增
+
+- **读取已有拓扑（`.topo` 反向导入）**
+
+  以前只能单向导出，现在可以把 eNSP 里已有的实验拓扑拉回来：工具栏「读取拓扑」选文件，
+  或者直接把 `.topo` 拖进页面。
+
+  - 还原设备型号、名称、坐标、连线、两端接口
+  - 自动适配画布：eNSP 坐标缩放进当前画布（缩放系数限制在 0.4~1，避免过度拉伸）
+  - **按终端静态 IP 反推网段**：读 PC / Server 的 `settings` 里的 `-simpc_ip` /
+    `-simpc_mask` / `-simpc_gateway`，用并查集把被交换机串起来的链路合并成同一个
+    广播域，再据此算出 CIDR 与 VLAN（VLAN = 网段序号 × 10）
+  - 兼容 eNSP 的端口编号差异：AR2220 `GE0/0/0`→0、S5700 `GE0/0/1`→0、
+    USG6000V `GE1/0/x`→x+1
+  - 编码容错：`.topo` 声明的是 `encoding="UNICODE"`，实际是 UTF-8 无 BOM，
+    读取时按 UTF-8 严格解码，失败再退回 GBK，并剥掉 BOM
+  - MCP 端同步提供 `read_topo` 工具
+
+- **读取每台设备每个接口的地址**
+
+  `.topo` 里**不存设备配置**（只有 devices / lines / shapes / txttips 四段），
+  所以接口 IP 只能连上设备去问。新增一条只读的 `probe` 通道：临时开一个 telnet
+  会话跑 `display ip interface brief`，解析完立即断开，不干扰页面上已有的执行会话。
+
+  - 地址解析支持 `up/down`、`unassigned` 过滤，`ip/bits` 归一成 CIDR
+  - 结果按设备汇总成地址表，可一眼看完整个拓扑的地址分配
+  - 反过来还能用真实地址**重建网段视图**：VLAN 取 `VlanifN` 里的 N，
+    网段按实际掩码算，不再依赖反推
+
+- **标注切换（让拓扑不那么乱）**
+
+  连线上的标注改成四档：**端口 / IP / 两者 / 关闭**，选择记在
+  `localStorage`（`ensp.bld.labelMode`），刷新后保持。
+
+  - 标注位置按设备盒子实际宽高测量，长接口名不会压到设备图标上
+  - 标注过长时自动回退到连线中段居中显示，避免盖住对端设备
+  - 短连线两端标注会撞在一起，改成各自从本端按同一比例内缩
+  - 「关闭」模式下仍保留选中设备的标注，方便定位
+
+- **VRP 命令自检器 `vrpLint()`**
+  - 网页端：每张设备卡片标题栏显示 `命令已核对`（绿）或 `N 处会报错`（黄，悬停看行号与原因）
+  - MCP 端：`generate_config` 输出末尾追加自检结果，并返回结构化 `lint` 字段
+  - 覆盖规则：接口名含空格、端口号越界（按机型端口表校验）、交换机物理口配 IP、
+    平台命令混用（防火墙写 `port link-type` / 交换机写 `nat outbound`）、
+    `nat server` 缺映射名称、trunk 未放行 VLAN、子接口与 `dot1q vid` 不一致、
+    `port default vlan` 前未创建 VLAN 等
+
+- **版本标识**：页面标题旁新增 `v1.1` 徽标
 
 ### 修复
 
@@ -50,18 +100,6 @@
   原来只有交换机自己配置了 Vlanif 才生成 `vlan batch`，纯接入交换机因此缺少
   VLAN 创建语句，`port default vlan` 直接失败。现已按接入端口实际用到的 VLAN 补齐。
 
-### 新增
-
-- **VRP 命令自检器 `vrpLint()`**
-  - 网页端：每张设备卡片标题栏显示 `命令已核对`（绿）或 `N 处会报错`（黄，悬停看行号与原因）
-  - MCP 端：`generate_config` 输出末尾追加自检结果，并返回结构化 `lint` 字段
-  - 覆盖规则：接口名含空格、端口号越界（按机型端口表校验）、交换机物理口配 IP、
-    平台命令混用（防火墙写 `port link-type` / 交换机写 `nat outbound`）、
-    `nat server` 缺映射名称、trunk 未放行 VLAN、子接口与 `dot1q vid` 不一致、
-    `port default vlan` 前未创建 VLAN 等
-
-- **版本标识**：页面标题旁新增 `v1.1` 徽标
-
 ### 测试
 
 - 新增 `mcp/test-lint.js`：13 个场景 × 换参数 + 自由拓扑 + 三类反例，共 **50 项**全绿
@@ -69,6 +107,10 @@
 
 ### 内部改动
 
+- Node 没有 `DOMParser`，为 MCP 端补了 `parseXmlLite` / `wrapNode` / `DOMParserShim`，
+  让 `parseTopoXml` 在沙箱里能跑（网页端仍用浏览器原生解析）
+- `bldComPorts()` 改为优先沿用导入拓扑里的 `com_port`，只对缺失的设备从 2000 起补号，
+  否则读地址会连到别的设备上
 - 修正 `mcp/extract.js` 的 `scanToEnd`：`depth===0 && c===";"` 不再要求 `closedAny`，
   否则纯字符串声明（`const VRP_IF_TYPES = "..."`）会吞掉下一条声明
 - `loadBuilder` 的沙箱里为 `ipRender` / `bldRender` / `bldSave` 等纯 UI 函数补了空壳，
@@ -91,7 +133,7 @@
 
 ---
 
-## v1.0.0 — 2026-12-11
+## v1.0.0 — 2026-12-10
 
 首个可用版本。
 
@@ -114,8 +156,6 @@
   PC 的 IP / 掩码 / 网关 / DHCP 状态
 - **自由拓扑**：拖拽设备、点选接口连线、自动规划网段与 VLAN，一键导出 `.topo`
   并生成全套设备配置
-- **读取已有拓扑**：拖入或选择 `.topo` 文件反向导入，还原设备、连线、接口位置，
-  并按终端静态 IP 反推网段与 VLAN
 
 ### 设备支持
 
@@ -124,11 +164,8 @@ AR2220、S5700、S3700、USG6000V、USG5500、AC6605、AP4030、PC、Server、Cl
 
 ### 执行与调试
 
-- `server.js` 提供浏览器 ↔ telnet 的 WebSocket 桥接，可在页面里把配置直接下发到
-  运行中的 eNSP 设备，实时看回显
-- **读取接口地址**：逐台设备执行 `display ip interface brief`，把真实 IP 标注到拓扑上，
-  并按实际地址重建网段视图
-- **标注切换**：端口 / IP / 两者 / 关闭，四档切换，拓扑拥挤时可一键收起
+`server.js` 提供浏览器 ↔ telnet 的 WebSocket 桥接，可在页面里把配置直接下发到
+运行中的 eNSP 设备，实时看回显。
 
 ### AI 生成
 
@@ -138,10 +175,10 @@ AR2220、S5700、S3700、USG6000V、USG5500、AC6605、AP4030、PC、Server、Cl
 ### MCP 接入
 
 `mcp/` 目录为**纯增量**实现，从 `index.html` 中抽取生成器逻辑到 `vm` 沙箱复用，
-不修改网页项目本身。通过 stdio 暴露 11 个工具：
+不修改网页项目本身。通过 stdio 暴露 10 个工具：
 
 `list_scenarios`、`get_scenario`、`list_devices`、`generate_config`、`generate_topo`、
-`build_topology`、`plan_subnets`、`read_topo`、`scan_devices`、`execute_script`、
-`deploy_topology`
+`build_topology`、`plan_subnets`、`scan_devices`、`execute_script`、`deploy_topology`
 
 注册在 `~/.workbuddy-ai/mcp.json`，与既有的 `ensp-manager`（Python 版）并存。
+（`read_topo` 于 v1.1 加入，工具数变为 11）
