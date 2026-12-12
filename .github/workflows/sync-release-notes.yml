@@ -51,6 +51,11 @@ jobs:
         run: |
           set -e
           note=".github/release-notes/${TAG}.md"
+          # 标签写 v1.1.0、文件名写 v1.1.md 也认
+          if [ ! -f "$note" ]; then
+            short=$(printf '%s' "$TAG" | sed 's/\.0$//')
+            [ -f ".github/release-notes/${short}.md" ] && note=".github/release-notes/${short}.md"
+          fi
           if [ ! -f "$note" ]; then echo "没有 $note，跳过"; exit 0; fi
           title=$(head -1 "$note" | sed 's/^# *//')
           tail -n +2 "$note" > /tmp/body.md
