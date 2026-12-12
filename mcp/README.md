@@ -100,9 +100,40 @@ read_topo(file="C:/.../WLAN实验拓扑.topo", with_config=true)
 
 ```bash
 node mcp/extract.js     # 检查能否从 index.html 提取到生成器
+node mcp/test-cmdlib.js # 用 eNSP 官方命令库校验生成结果（需装 eNSP）
 node mcp/test-lint.js   # 命令语法回归：13 个场景 + 换参数 + 自由拓扑 + 反例
 node mcp/test-mcp.js    # MCP 协议层 45 项
 ```
+
+### test-cmdlib：对着官方命令库校验
+
+eNSP 安装目录里带着每个设备的命令语法库：
+
+```
+D:\eNSP\vboxserver\devices\LSW\s5700\commands.xml    24914 条语法模板
+```
+
+`test-cmdlib.js` 把模板编译成正则（`INTEGER<1-4094>` 连数值范围一起校验），
+再把生成出来的每一行命令拿去比对。
+
+判定策略——库只收录了部分命令，所以不能「没匹配上就报错」：
+
+| 情况 | 处理 |
+|---|---|
+| 命令头 ≥2 个词（`port default vlan`、`stp mode`） | 严格：生成的行必须匹配，否则算错 |
+| 命令头只有 1 个词（`port`、`rule`、`stp`） | 只用于确认，匹配不上不判错 |
+| 命令头不在库里（`interface`、`ip address`、`save`） | 跳过 |
+
+会顺带扫描本机能找到的 `.topo`（含 `D:\eNSP\examples` 官方实验拓扑）一起校验。
+没装 eNSP 时自动跳过，不阻断测试。换个安装位置就设 `ENSP_HOME`：
+
+```bash
+ENSP_HOME=E:\eNSP node mcp/test-cmdlib.js
+```
+
+注意：`commands.xml` **只覆盖 S5700 / S3700**，且不含 `interface`、`vlan batch`、
+`ip address`、`port trunk allow-pass`、`save` 这些常用命令；AR / AC / USG 的命令库
+打包在 eNSP 的 VirtualBox 镜像里取不到。所以「库内 0 不匹配」不等于全部命令都被验证过。
 
 `extract.js` 输出形如：
 
