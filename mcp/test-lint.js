@@ -158,6 +158,97 @@ const fw5500 = [
 ok(g.vrpLint(fw5500, "USG5500").some(x => /security-policy/.test(x.msg)),
   "USG5500 应报没有 security-policy");
 
+/* ---------- 4.1 ACL：rule 必须在 acl number 视图里，引用前必须先创建 ---------- */
+console.log("\n[4.1] ACL 视图与声明顺序");
+
+// 漏写 acl number，直接在系统视图写 rule
+const aclNoHead = [
+  "system-view",
+  "sysname R1",
+  "rule 5 permit source 192.168.1.0 0.0.0.255",
+  "acl number 2000",
+  " rule 5 permit source 192.168.1.0 0.0.0.255",
+  "save"
+].join("\n");
+const aclNoHeadMsgs = g.vrpLint(aclNoHead, "AR2220");
+ok(aclNoHeadMsgs.some(x => x.level === "error" && x.line === 3 && /ACL 视图之外/.test(x.msg)),
+  "没写 acl number 直接写 rule 应报错", JSON.stringify(aclNoHeadMsgs));
+ok(!aclNoHeadMsgs.some(x => x.line === 5),
+  "进了 acl number 2000 之后的 rule 不应报错", JSON.stringify(aclNoHeadMsgs));
+
+// quit 出 ACL 视图后继续写 rule
+const aclAfterQuit = [
+  "system-view",
+  "acl number 3000",
+  " rule 5 permit ip source 10.0.0.0 0.0.0.255 destination 192.168.1.0 0.0.0.255",
+  " quit",
+  " rule 10 deny ip destination 192.168.2.0 0.0.0.255",
+  "save"
+].join("\n");
+const aclQuitMsgs = g.vrpLint(aclAfterQuit, "AR2220");
+ok(aclQuitMsgs.some(x => x.level === "error" && x.line === 5 && /ACL 视图之外/.test(x.msg) && /重新写 acl number 3000/.test(x.msg)),
+  "quit 之后再写 rule 应报错并提示重新进入 ACL 3000", JSON.stringify(aclQuitMsgs));
+
+// 接口视图里直接写 rule
+const aclInIf = [
+  "system-view",
+  "acl number 2000",
+  " rule 5 permit source 192.168.1.0 0.0.0.255",
+  "interface GigabitEthernet0/0/1",
+  " rule 10 permit source 192.168.2.0 0.0.0.255",
+  "save"
+].join("\n");
+ok(g.vrpLint(aclInIf, "AR2220").some(x => x.line === 5 && /接口 GigabitEthernet0\/0\/1 视图/.test(x.msg)),
+  "在接口视图里写 rule 应报错并指出当前视图", JSON.stringify(g.vrpLint(aclInIf, "AR2220")));
+
+// 基本 ACL 里写协议 / destination
+const basicBad = [
+  "system-view",
+  "acl number 2000",
+  " rule 5 permit ip source 192.168.1.0 0.0.0.255 destination 10.0.0.0 0.0.0.255",
+  "save"
+].join("\n");
+ok(g.vrpLint(basicBad, "AR2220").some(x => x.level === "error" && /基本 ACL 2000 只能写 source/.test(x.msg)),
+  "基本 ACL 写 ip/destination 应报错");
+
+// 引用 ACL 但没创建
+const refMissing = [
+  "system-view",
+  "interface GigabitEthernet0/0/1",
+  " nat outbound 2000",
+  "save"
+].join("\n");
+ok(g.vrpLint(refMissing, "AR2220").some(x => x.level === "error" && x.line === 3 && /没有 acl number 2000/.test(x.msg)),
+  "nat outbound 引用不存在的 ACL 应报错", JSON.stringify(g.vrpLint(refMissing, "AR2220")));
+
+// 引用写在创建之前
+const refEarly = [
+  "system-view",
+  "interface GigabitEthernet0/0/1",
+  " nat outbound 2000",
+  "acl number 2000",
+  " rule 5 permit source 192.168.1.0 0.0.0.255",
+  "save"
+].join("\n");
+ok(g.vrpLint(refEarly, "AR2220").some(x => x.level === "error" && x.line === 3 && /还没创建/.test(x.msg)),
+  "ACL 创建之前的引用应报错", JSON.stringify(g.vrpLint(refEarly, "AR2220")));
+
+// 写法正确的 ACL 块不应有任何错误
+const aclGood = [
+  "system-view",
+  "acl number 2000",
+  " rule 5 permit source 192.168.1.0 0.0.0.255",
+  " quit",
+  "acl number 3000",
+  " rule 5 permit tcp source 192.168.1.0 0.0.0.255 destination 10.0.0.0 0.0.0.255 destination-port eq 80",
+  " quit",
+  "interface GigabitEthernet0/0/1",
+  " nat outbound 2000",
+  "save"
+].join("\n");
+const aclGoodErrs = g.vrpLint(aclGood, "AR2220").filter(x => x.level === "error");
+ok(aclGoodErrs.length === 0, "写法正确的 ACL 块不应报错", JSON.stringify(aclGoodErrs));
+
 /* ---------- 5. 完全正确的脚本不应有告警 ---------- */
 console.log("\n[5] 正确脚本零告警");
 const good = [

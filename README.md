@@ -329,6 +329,10 @@ eNSP 每台设备的 console 都映射到一个本地 telnet 端口，端口号�
 | 交换机 / AC 物理口配 `ip address` | 报错，应配在 Vlanif 上 |
 | 平台命令混用（防火墙上写 `port link-type`、交换机上写 `nat outbound`） | 报错 |
 | `nat server` 缺映射名称（仅 USG6000V） | 报错 |
+| `nat server` 的 global 端口是 1024 以下知名端口（设备要求 `[Y/N]`，eNSP 无法应答） | 报错 |
+| ACL 的 `rule` 写在 ACL 视图外（漏写 `acl number`、写在它之前、`quit` 后没重新进入） | 报错 |
+| `nat outbound` / `traffic-filter` / `security acl` 等引用的 ACL 还没用 `acl number` 创建 | 报错 |
+| 基本 ACL（2000~2999）里写协议或 `destination` | 报错 |
 | `port default vlan` 前未创建 VLAN | 报错 |
 | trunk 口没 `allow-pass` | 提醒 |
 | 子接口号与 `dot1q vid` 不一致 | 提醒 |

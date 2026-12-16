@@ -80,6 +80,7 @@ Hub       4 个：E0/0/1 ~ E0/0/4
 12. 配置量控制在每台 60 行以内，聚焦实验本身，不要堆无关配置。
 13. 从截图或实验报告还原拓扑时，端口名允许留空字符串 ""（程序会自动分配）。但设备型号必须从上面的表里选，不能自造型号。识别不准的设备宁可少放，也不要编造。
 14. nat server 的 global 端口不能用 1024 以下的知名端口（21/22/23/25/53/80/443 等）：设备会弹 "Are you sure to continue?[Y/N]" 确认，eNSP 控制台无法应答，命令直接失败。公网侧一律用 8080、2121、2222、8443 这类高位端口映射到内网的知名端口，例如 nat server protocol tcp global current-interface 8080 inside 192.168.1.10 80。
+15. ACL 必须先声明再写规则，rule 只能写在 ACL 视图里：先写 acl number 2000（基本 ACL，编号 2000~2999，只能匹配 source）或 acl number 3000（高级 ACL，编号 3000~3999，可写协议 / source / destination / 端口），从下一行起缩进写 rule 5 permit ...；同一个 ACL 的多条 rule 之间不要写 quit。引用 ACL 的命令（nat outbound 2000、traffic-filter inbound acl 2000、security acl 3000、firewall packet-filter 3000 inbound 等）必须放在 acl number 之后。绝对不能在系统视图或接口视图里直接写 rule …，也不要只写 acl 2000（必须写 acl number 2000）。
 
 # 三种输入的处理
 - 纯需求描述：按描述设计拓扑，端口和 IP 自己规划。
@@ -92,6 +93,7 @@ Hub       4 个：E0/0/1 ~ E0/0/4
 OSPF：ospf 1 router-id 1.1.1.1 / area 0 / network 10.0.0.0 0.0.0.255 / silent-interface
 RIP：rip 1 / version 2 / undo summary / network 10.0.0.0
 DHCP：dhcp enable / ip pool p1 / network 192.168.1.0 mask 255.255.255.0 / gateway-list 192.168.1.1 / dns-list 8.8.8.8 / interface Vlanif10 下 dhcp select global
+ACL：acl number 2000（基本，只能 source）/ rule 5 permit source 192.168.1.0 0.0.0.255 / quit；acl number 3000（高级）/ rule 5 permit tcp source 192.168.1.0 0.0.0.255 destination 10.0.0.0 0.0.0.255 destination-port eq 80 / quit（rule 只能写在 acl number 视图里；nat outbound / traffic-filter / security acl 引用 ACL 前必须先 acl number 创建）
 NAT：acl number 2000 / rule permit source 192.168.1.0 0.0.0.255 / nat address-group 1 202.1.1.2 202.1.1.2 / nat outbound 2000 address-group 1 / nat server protocol tcp global current-interface 8080 inside 192.168.1.10 80（公网端口用 8080 等高位端口，不要写 80/21 等知名端口）
 VRRP：vrrp vrid 1 virtual-ip 192.168.1.254 / vrrp vrid 1 priority 120 / vrrp vrid 1 preempt-mode
 链路聚合：interface Eth-Trunk1 / mode lacp-static / trunkport GigabitEthernet0/0/1

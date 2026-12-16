@@ -2484,6 +2484,11 @@ function vrpLint(script, model) {
   const trunkNeed = [];         // 需要 allow-pass 的 trunk 口 {name, line}
   const trunkAllow = new Set();
   const subVid = [];            // {ifName, vid, line}
+  // ACL：rule 只能写在 acl number 视图里，引用 ACL 之前必须先创建
+  let aclIn = "";               // 当前所在的 ACL 视图（编号或 name:xxx），空串表示不在
+  let lastAcl = "";             // 上一个 ACL 编号，用于提示 quit 之后要重新进入
+  const aclDeclared = {};       // 编号 -> 声明所在行号
+  const aclRefs = [];           // 引用 ACL 的命令 {num, line}
   let saved = false;
 
   const VIEW_IF = new RegExp("^interface\\s+(" + VRP_IF_TYPES + ")(\\S*)", "i");
@@ -2522,6 +2527,55 @@ function vrpLint(script, model) {
     if (mNatSrv && Number(mNatSrv[1]) > 0 && Number(mNatSrv[1]) < 1024) {
       add(ln, "error", "nat server 的 global 端口 " + mNatSrv[1] + " 是知名端口，设备会要求 [Y/N] 确认而 eNSP 控制台无法应答，请改用 8080、2121 等 1024 以上的端口映射到内网端口");
     }
+
+    /* --- 3.6 ACL：rule 只能写在 acl number 之后、ACL 视图之内 ---
+       VRP 里 rule 只属于 ACL 视图：在系统视图或接口视图直接写 rule 会报 Unrecognized command。
+       常见错法是漏写 acl number、把 acl number 写在 rule 后面，或 quit 出 ACL 视图后没重新进入就继续写 rule。
+       另外 nat outbound / traffic-filter / security acl / firewall packet-filter 引用的 ACL 必须已创建 */
+    const mRule = t.match(/^rule\s+(?:(\d+)\s+)?(permit|deny)\b(.*)$/i);
+    // ACL 视图里只认 rule / undo rule / description / step；quit、return 或别的命令都视为离开 ACL 视图
+    if (aclIn && !mRule && !/^(undo\s+rule|description|step|display)\b/i.test(t)) aclIn = "";
+
+    const mAclNum = t.match(/^acl\s+number\s+(\d+)\b/i);
+    if (mAclNum) {
+      const n = Number(mAclNum[1]);
+      if (n < 2000 || n > 4999) {
+        add(ln, "error", "ACL 编号 " + n + " 不存在：基本 ACL 2000~2999，高级 ACL 3000~3999（交换机二层 ACL 4000~4999）");
+      }
+      aclIn = String(n);
+      lastAcl = aclIn;
+      if (aclDeclared[n] === undefined) aclDeclared[n] = ln;
+    } else if (/^acl\s+name\s+\S+/i.test(t)) {
+      aclIn = "name:" + t.split(/\s+/)[2];
+    }
+
+    if (mRule) {
+      if (!aclIn) {
+        add(ln, "error", "rule 写在了 ACL 视图之外" + (ifKind ? "（还在接口 " + ifName + " 视图）" : "（系统视图）") + "：" +
+          (lastAcl ? "ACL " + lastAcl + " 已经 quit/结束，继续加规则要重新写 acl number " + lastAcl
+                   : "先写 acl number 2000（基本）或 acl number 3000（高级）进入 ACL 视图，再写 rule …") +
+          "；不能在 acl number 之前直接写 rule");
+      } else if (/^\d+$/.test(aclIn) && Number(aclIn) >= 2000 && Number(aclIn) <= 2999) {
+        const rest = mRule[3] || "";
+        if (/(^|\s)(ip|tcp|udp|icmp|igmp|gre|ospf|destination)(\s|$)/i.test(rest)) {
+          add(ln, "error", "基本 ACL " + aclIn + " 只能写 source，不能写协议或 destination；要匹配协议 / 目的地址请改用高级 ACL（acl number 3000）");
+        }
+      }
+    }
+
+    // 记录引用了 ACL 的命令，循环结束后统一核对是否已创建
+    let refAcl = "";
+    const mNatOut = t.match(/^nat\s+outbound\s+(\d+)\b/i);
+    const mTraf = t.match(/^traffic-filter\b.*\bacl\s+(\d+)\b/i);
+    const mSecAcl = t.match(/^security\s+acl\s+(\d+)\b/i);
+    const mFwPf = t.match(/^firewall\s+packet-filter\s+(\d+)\b/i);
+    const mIfAcl = t.match(/^if-match\s+acl\s+(\d+)\b/i);
+    if (mNatOut) refAcl = mNatOut[1];
+    else if (mTraf) refAcl = mTraf[1];
+    else if (mSecAcl) refAcl = mSecAcl[1];
+    else if (mFwPf) refAcl = mFwPf[1];
+    else if (mIfAcl) refAcl = mIfAcl[1];
+    if (refAcl) aclRefs.push({ num: Number(refAcl), line: ln });
 
     /* --- 4. 进入接口视图：记录类型、检查端口号 --- */
     const mIf = indented ? null : t.match(VIEW_IF);
@@ -2589,6 +2643,16 @@ function vrpLint(script, model) {
   trunkNeed.forEach(x => {
     if (!trunkAllow.has(x.name)) {
       add(x.line, "warning", x.name + " 是 trunk 口但没有 port trunk allow-pass vlan，业务 VLAN 过不去");
+    }
+  });
+
+  // 引用了 ACL 的命令（nat outbound / traffic-filter / security acl …）：ACL 必须先创建
+  aclRefs.forEach(x => {
+    const at = aclDeclared[x.num];
+    if (at === undefined) {
+      add(x.line, "error", "这里引用了 ACL " + x.num + "，但整份配置里没有 acl number " + x.num + "，先创建 ACL 再引用");
+    } else if (at > x.line) {
+      add(x.line, "error", "引用 ACL " + x.num + " 时它还没创建（acl number " + x.num + " 写在后面的第 " + at + " 行），把 ACL 定义挪到引用之前");
     }
   });
 
@@ -5746,6 +5810,12 @@ function checkPlan(plan) {
     }
     if (d.ip && !/^(\d{1,3}\.){3}\d{1,3}$/.test(String(d.ip).trim())) {
       warns.push(nm + " 的 IP 格式看着不对：" + d.ip);
+    }
+    // 复用页面的 VRP 自检：rule 写在 ACL 视图外、ACL 未创建等明显会报错的命令，生成结果里直接提示
+    if (cfg.trim() && !isHost) {
+      vrpLint(cfg, d.model)
+        .filter(x => x.level === "error")
+        .forEach(x => warns.push(nm + " 第 " + x.line + " 行：" + x.msg));
     }
   });
 
