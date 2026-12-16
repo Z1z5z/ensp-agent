@@ -320,6 +320,11 @@ class DeviceSession {
 
     // 交互式确认（save 会问 [Y/N]）
     if (/\[Y\/N\]|\(y\/n\)|Are you sure/i.test(this.buf)) {
+      // 知名端口告警（nat server 用了 21/80 这类端口）：eNSP 控制台里设备不等确认就回到提示符，
+      // 补发 y 只会被当成一条命令报错，原样返回并打标记，由 runScript 给出提示
+      if (/well-known port/i.test(this.buf)) {
+        return { text: this.buf, complete: ok, confirmSkipped: true };
+      }
       this.buf = "";              // 清掉 [Y/N] 提示，否则会被误认成提示符
       this.sock.write("y\r\n");
       ok = await this.waitPrompt(CMD_TIMEOUT);
@@ -484,10 +489,15 @@ class Client {
         continue;
       }
 
-      const text = cleanEcho(result.text, cmd);
-      const bad = /(Error:|Unrecognized command|Wrong parameter|Incomplete command|Too many parameters|Ambiguous command)/i.test(text);
+      let text = cleanEcho(result.text, cmd);
+      // nat server 的 global 端口是知名端口时设备会告警并要求 [Y/N]，但 eNSP 控制台无法应答，这条不会生效
+      const wellKnown = /well-known port/i.test(text);
+      if (wellKnown) {
+        text += "\n\n[提示] global 端口是 1024 以下的知名端口，设备要求 [Y/N] 确认但 eNSP 控制台无法应答，这条映射没有生效。请改用 8080、2121 等高位端口映射到内网端口";
+      }
+      const bad = wellKnown || /(Error:|Unrecognized command|Wrong parameter|Incomplete command|Too many parameters|Ambiguous command)/i.test(text);
       this.send({ type: "line", index, total, cmd, output: text, ok: !bad });
-      if (/^save$/i.test(cmd.trim())) skipNextY = true;
+      if (/^save$/i.test(cmd.trim()) || wellKnown) skipNextY = true;
     }
     this.send({ type: "done", total });
   }

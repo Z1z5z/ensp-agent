@@ -2515,6 +2515,14 @@ function vrpLint(script, model) {
       add(ln, "error", "USG6000V 的 nat server 必须先跟映射名称，例如 nat server NAT_WEB protocol tcp global …");
     }
 
+    /* --- 3.5 nat server 的 global 端口不能是知名端口 ---
+       1024 以下的端口（21/23/25/80/443…）设备会弹 "Warning: The port xx is well-known port. Are you sure to continue?[Y/N]"
+       eNSP 控制台里设备不等确认就回到提示符，脚本里的 y 会被当成命令执行并报错，这条映射不会生效 */
+    const mNatSrv = t.match(/^nat\s+server\s+(?:[A-Za-z0-9_.-]+\s+)?protocol\s+(?:tcp|udp)\s+global\s+(?:current-interface|\d+\.\d+\.\d+\.\d+)\s+(\d+)\s+inside\b/i);
+    if (mNatSrv && Number(mNatSrv[1]) > 0 && Number(mNatSrv[1]) < 1024) {
+      add(ln, "error", "nat server 的 global 端口 " + mNatSrv[1] + " 是知名端口，设备会要求 [Y/N] 确认而 eNSP 控制台无法应答，请改用 8080、2121 等 1024 以上的端口映射到内网端口");
+    }
+
     /* --- 4. 进入接口视图：记录类型、检查端口号 --- */
     const mIf = indented ? null : t.match(VIEW_IF);
     if (mIf) {
