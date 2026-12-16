@@ -331,7 +331,7 @@ eNSP 每台设备的 console 都映射到一个本地 telnet 端口，端口号�
 | `nat server` 缺映射名称（仅 USG6000V） | 报错 |
 | `nat server` 的 global 端口是 1024 以下知名端口（设备要求 `[Y/N]`，eNSP 无法应答） | 报错 |
 | ACL 的 `rule` 写在 ACL 视图外（漏写 `acl number`、写在它之前、`quit` 后没重新进入） | 报错 |
-| `nat outbound` / `traffic-filter` / `security acl` 等引用的 ACL 还没用 `acl number` 创建 | 报错 |
+| `nat outbound` / `traffic-filter` / `security acl` 等引用的 ACL 还没用 `acl number` 创建（含命名 ACL `acl name`、VTY 的 `acl 2000 inbound`） | 报错 |
 | 基本 ACL（2000~2999）里写协议或 `destination` | 报错 |
 | `port default vlan` 前未创建 VLAN | 报错 |
 | trunk 口没 `allow-pass` | 提醒 |
@@ -546,6 +546,8 @@ node mcp/test-mcp.js      # 11 个 MCP 工具，45 项
 
 - **命令库是部分覆盖**：`commands.xml` 只有 S5700 / S3700，且不含 `interface`、`vlan batch`、`ip address`、`port trunk allow-pass`、`save` 这些最常用的命令。AR / AC / USG 的命令库打包在 eNSP 的 VirtualBox 镜像里，取不到。所以「库内 0 不匹配」不等于所有命令都被官方验证过
 - **`Cloud`、`FRSW`（帧中继交换机）、`MCS` 三种设备不认识**：导入 `.topo` 时会丢，穿过它们的链路也会断。帧中继的 `frame-relay pvc` 配置暂未支持
+- **eNSP 保留型号 `Router` 不认识**：这是 eNSP 里「只做保留、不再维护」的旧通用路由器，型号名就是 `Router`。导入时会丢；如果整个拓扑全是 `Router`，画布会是空的（本机路由技术课程有 7 个这样的拓扑，共 77 台）
+- **AR2220 / AR3260 加板卡的端口**：`.topo` 里用 `board add` 扩展出的 `GE1/0/0` 之类接口不在工具内置的 3 个口模型里，导入/导出时这些端口会对不上；只建 3 个内置口的拓扑不受影响
 - **`.topo` 不含设备配置**：读回来的配置是按网段和拓扑重新推的，不是你原来敲的那份。要拿真实配置只能连设备读
 - **自由拓扑只生成骨架**：有 IP 规划时给接口地址、VLAN、Vlanif；业务配置（OSPF、NAT、WLAN 等）请回场景页生成或用 AI 生成。自由拓扑不知道你要跑什么协议，硬塞一套反而是错的
 

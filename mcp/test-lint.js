@@ -249,6 +249,86 @@ const aclGood = [
 const aclGoodErrs = g.vrpLint(aclGood, "AR2220").filter(x => x.level === "error");
 ok(aclGoodErrs.length === 0, "写法正确的 ACL 块不应报错", JSON.stringify(aclGoodErrs));
 
+/* ---------- 4.2 实机配置里的真实写法（命名 ACL / VTY ACL / vlan batch 区间） ---------- */
+console.log("\n[4.2] 实机配置真实写法");
+
+// 取自本机 eNSP 保存的配置（SZ1.cfg / S1.cfg）：命名高级 ACL、带编号的 acl name、VTY 引用
+const realDump = [
+  "system-view",
+  "sysname SZ1",
+  "vlan batch 4 to 7 24",
+  "acl number 2000",
+  " rule 5 permit source 10.1.6.0 0.0.0.255",
+  "acl name sz1 3999",
+  " rule 5 deny icmp source 10.1.4.0 0.0.0.255 destination 10.3.1.103 0",
+  " rule 10 deny tcp source 10.1.5.0 0.0.0.255 destination 10.3.1.102 0 destination-port eq www",
+  " rule 15 permit ip",
+  "interface GigabitEthernet0/0/1",
+  " port link-type access",
+  " port default vlan 5",
+  " traffic-filter inbound acl name sz1",
+  "user-interface vty 0 4",
+  " acl 2000 inbound",
+  "save"
+].join("\n");
+const realDumpIssues = g.vrpLint(realDump, "S5700");
+ok(realDumpIssues.length === 0, "实机真实写法不应误报", JSON.stringify(realDumpIssues));
+
+// vlan batch 区间写法：vlan batch 4 to 7 24 已覆盖 4~7、24
+const vlanRangeBad = [
+  "system-view",
+  "sysname SW1",
+  "vlan batch 4 to 7 24",
+  "interface GigabitEthernet0/0/1",
+  " port link-type access",
+  " port default vlan 9",
+  "save"
+].join("\n");
+const vlanRangeIssues = g.vrpLint(vlanRangeBad, "S5700");
+ok(!vlanRangeIssues.some(x => /VLAN 5/.test(x.msg) || /VLAN 4/.test(x.msg)), "vlan batch 区间内的 VLAN 不应报未创建");
+ok(vlanRangeIssues.some(x => /VLAN 9 还没显式创建/.test(x.msg)), "vlan batch 区间之外的 VLAN 仍应提醒");
+
+// 命名 ACL 引用未创建 / 先引用后创建
+const namedMissing = [
+  "system-view",
+  "interface GigabitEthernet0/0/1",
+  " traffic-filter inbound acl name sz1",
+  "save"
+].join("\n");
+ok(g.vrpLint(namedMissing, "S5700").some(x => x.level === "error" && x.line === 3 && /没有 acl name sz1/.test(x.msg)),
+  "命名 ACL 未创建应报错", JSON.stringify(g.vrpLint(namedMissing, "S5700")));
+
+const namedLate = [
+  "system-view",
+  "interface GigabitEthernet0/0/1",
+  " traffic-filter inbound acl name sz1",
+  "acl name sz1 3999",
+  " rule 5 permit ip",
+  "save"
+].join("\n");
+ok(g.vrpLint(namedLate, "S5700").some(x => x.level === "error" && x.line === 3 && /还没创建/.test(x.msg)),
+  "命名 ACL 先引用后创建应报错");
+
+// VTY 方式引用：acl 2000 inbound
+const vtyMissing = [
+  "system-view",
+  "user-interface vty 0 4",
+  " acl 2000 inbound",
+  "save"
+].join("\n");
+ok(g.vrpLint(vtyMissing, "S5700").some(x => x.level === "error" && x.line === 3 && /没有 acl number 2000/.test(x.msg)),
+  "acl 2000 inbound 引用不存在的 ACL 应报错", JSON.stringify(g.vrpLint(vtyMissing, "S5700")));
+
+// 命名基本 ACL（带 2xxx 编号）写协议 / destination 也应报错
+const namedBasicBad = [
+  "system-view",
+  "acl name b1 2000",
+  " rule 5 permit ip source 10.0.0.0 0.0.0.255 destination 10.0.1.0 0.0.0.255",
+  "save"
+].join("\n");
+ok(g.vrpLint(namedBasicBad, "AR2220").some(x => x.level === "error" && /基本 ACL b1 只能写 source/.test(x.msg)),
+  "命名基本 ACL 写协议/destination 应报错", JSON.stringify(g.vrpLint(namedBasicBad, "AR2220")));
+
 /* ---------- 5. 完全正确的脚本不应有告警 ---------- */
 console.log("\n[5] 正确脚本零告警");
 const good = [

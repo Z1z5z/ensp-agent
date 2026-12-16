@@ -2486,9 +2486,12 @@ function vrpLint(script, model) {
   const subVid = [];            // {ifName, vid, line}
   // ACL：rule 只能写在 acl number 视图里，引用 ACL 之前必须先创建
   let aclIn = "";               // 当前所在的 ACL 视图（编号或 name:xxx），空串表示不在
+  let aclBasic = false;         // 当前 ACL 是否是基本 ACL（编号 2000~2999，只能匹配 source）
   let lastAcl = "";             // 上一个 ACL 编号，用于提示 quit 之后要重新进入
   const aclDeclared = {};       // 编号 -> 声明所在行号
+  const aclNamedDeclared = {};  // 命名 ACL 名字(小写) -> 声明所在行号
   const aclRefs = [];           // 引用 ACL 的命令 {num, line}
+  const aclNameRefs = [];       // 引用命名 ACL 的命令 {name, raw, line}
   let saved = false;
 
   const VIEW_IF = new RegExp("^interface\\s+(" + VRP_IF_TYPES + ")(\\S*)", "i");
@@ -2534,19 +2537,27 @@ function vrpLint(script, model) {
        另外 nat outbound / traffic-filter / security acl / firewall packet-filter 引用的 ACL 必须已创建 */
     const mRule = t.match(/^rule\s+(?:(\d+)\s+)?(permit|deny)\b(.*)$/i);
     // ACL 视图里只认 rule / undo rule / description / step；quit、return 或别的命令都视为离开 ACL 视图
-    if (aclIn && !mRule && !/^(undo\s+rule|description|step|display)\b/i.test(t)) aclIn = "";
+    if (aclIn && !mRule && !/^(undo\s+rule|description|step|display)\b/i.test(t)) { aclIn = ""; aclBasic = false; }
 
     const mAclNum = t.match(/^acl\s+number\s+(\d+)\b/i);
+    const mAclNamed = mAclNum ? null : t.match(/^acl\s+name\s+(\S+)(?:\s+(\d+))?\b/i);
     if (mAclNum) {
       const n = Number(mAclNum[1]);
       if (n < 2000 || n > 4999) {
         add(ln, "error", "ACL 编号 " + n + " 不存在：基本 ACL 2000~2999，高级 ACL 3000~3999（交换机二层 ACL 4000~4999）");
       }
       aclIn = String(n);
+      aclBasic = n >= 2000 && n <= 2999;
       lastAcl = aclIn;
       if (aclDeclared[n] === undefined) aclDeclared[n] = ln;
-    } else if (/^acl\s+name\s+\S+/i.test(t)) {
-      aclIn = "name:" + t.split(/\s+/)[2];
+    } else if (mAclNamed) {
+      // 真实配置里命名 ACL 带编号：acl name sz1 3999
+      const nm = mAclNamed[1], num = mAclNamed[2] ? Number(mAclNamed[2]) : 0;
+      aclIn = "name:" + nm;
+      aclBasic = num >= 2000 && num <= 2999;
+      lastAcl = "";
+      const key = nm.toLowerCase();
+      if (aclNamedDeclared[key] === undefined) aclNamedDeclared[key] = ln;
     }
 
     if (mRule) {
@@ -2555,10 +2566,11 @@ function vrpLint(script, model) {
           (lastAcl ? "ACL " + lastAcl + " 已经 quit/结束，继续加规则要重新写 acl number " + lastAcl
                    : "先写 acl number 2000（基本）或 acl number 3000（高级）进入 ACL 视图，再写 rule …") +
           "；不能在 acl number 之前直接写 rule");
-      } else if (/^\d+$/.test(aclIn) && Number(aclIn) >= 2000 && Number(aclIn) <= 2999) {
+      } else if (aclBasic) {
         const rest = mRule[3] || "";
         if (/(^|\s)(ip|tcp|udp|icmp|igmp|gre|ospf|destination)(\s|$)/i.test(rest)) {
-          add(ln, "error", "基本 ACL " + aclIn + " 只能写 source，不能写协议或 destination；要匹配协议 / 目的地址请改用高级 ACL（acl number 3000）");
+          const label = aclIn.indexOf("name:") === 0 ? aclIn.slice(5) : aclIn;
+          add(ln, "error", "基本 ACL " + label + " 只能写 source，不能写协议或 destination；要匹配协议 / 目的地址请改用高级 ACL（acl number 3000）");
         }
       }
     }
@@ -2570,12 +2582,17 @@ function vrpLint(script, model) {
     const mSecAcl = t.match(/^security\s+acl\s+(\d+)\b/i);
     const mFwPf = t.match(/^firewall\s+packet-filter\s+(\d+)\b/i);
     const mIfAcl = t.match(/^if-match\s+acl\s+(\d+)\b/i);
+    const mVtyAcl = t.match(/^acl\s+(\d+)\s+(?:inbound|outbound)\b/i);
     if (mNatOut) refAcl = mNatOut[1];
     else if (mTraf) refAcl = mTraf[1];
     else if (mSecAcl) refAcl = mSecAcl[1];
     else if (mFwPf) refAcl = mFwPf[1];
     else if (mIfAcl) refAcl = mIfAcl[1];
+    else if (mVtyAcl) refAcl = mVtyAcl[1];
     if (refAcl) aclRefs.push({ num: Number(refAcl), line: ln });
+
+    const mNameRef = t.match(/^(?:traffic-filter\b.*\bacl|if-match\s+acl)\s+name\s+(\S+)/i);
+    if (mNameRef) aclNameRefs.push({ name: mNameRef[1].toLowerCase(), raw: mNameRef[1], line: ln });
 
     /* --- 4. 进入接口视图：记录类型、检查端口号 --- */
     const mIf = indented ? null : t.match(VIEW_IF);
@@ -2607,7 +2624,19 @@ function vrpLint(script, model) {
     /* --- 6. 记录 VLAN 声明与使用 --- */
     const mVb = t.match(/^vlan\s+batch\s+(.+)$/i);
     if (mVb) {
-      mVb[1].split(/\s+/).forEach(x => { if (/^\d+$/.test(x)) created.add(Number(x)); });
+      // 支持区间写法（真实配置里常见）：vlan batch 4 to 7 24
+      const tk = mVb[1].trim().split(/\s+/);
+      for (let k = 0; k < tk.length; k++) {
+        if (!/^\d+$/.test(tk[k])) continue;
+        const a = Number(tk[k]);
+        if (/^to$/i.test(tk[k + 1] || "") && /^\d+$/.test(tk[k + 2] || "")) {
+          const b = Number(tk[k + 2]);
+          for (let v = a; v <= b && v <= 4094; v++) created.add(v);
+          k += 2;
+        } else {
+          created.add(a);
+        }
+      }
     }
     const mV = t.match(/^vlan\s+(\d+)$/i);
     if (mV) created.add(Number(mV[1]));
@@ -2653,6 +2682,16 @@ function vrpLint(script, model) {
       add(x.line, "error", "这里引用了 ACL " + x.num + "，但整份配置里没有 acl number " + x.num + "，先创建 ACL 再引用");
     } else if (at > x.line) {
       add(x.line, "error", "引用 ACL " + x.num + " 时它还没创建（acl number " + x.num + " 写在后面的第 " + at + " 行），把 ACL 定义挪到引用之前");
+    }
+  });
+
+  // 命名 ACL（traffic-filter inbound acl name sz1 / if-match acl name …）同样要先创建
+  aclNameRefs.forEach(x => {
+    const at = aclNamedDeclared[x.name];
+    if (at === undefined) {
+      add(x.line, "error", "这里引用了命名 ACL " + x.raw + "，但整份配置里没有 acl name " + x.raw + " 创建，先创建 ACL 再引用");
+    } else if (at > x.line) {
+      add(x.line, "error", "引用命名 ACL " + x.raw + " 时它还没创建（acl name " + x.raw + " 写在后面的第 " + at + " 行），把 ACL 定义挪到引用之前");
     }
   });
 
