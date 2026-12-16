@@ -4,6 +4,61 @@
 
 ---
 
+## v1.2.0 — 2026-12-16
+
+这一版把「命令自检」按**本机真实拓扑和配置**重新校准了一遍：
+补上两种在 eNSP 上一定会踩的写法（`nat server` 知名端口、ACL 没进视图就写 `rule`），
+再拿本机 385 份单设备配置 + 115 个拓扑做回归，把自检规则和真实 VRP 配置对齐。
+
+### 修复
+
+#### `nat server` 的 global 端口用 1024 以下知名端口
+
+80 / 21 / 23 这类端口设备会弹 `Warning: The port xx is well-known port. Are you sure to continue?[Y/N]`，
+eNSP 控制台不等确认就回到提示符，这条映射不会生效；脚本里的 `y` 还会被当成命令执行报错。
+
+- `vrpLint` 新增第 3.5 条：global 端口小于 1024 直接报错，提示改用 8080 / 2121 等高位端口
+- `server.js` 执行时识别 `well-known port` 告警，不再自动补发 `y`（原样返回并打 `confirmSkipped` 标记），
+  `runScript` 追加中文提示、把该行标为失败并跳过脚本里紧跟的 `y`
+- `ai.js` 提示词新增第 14 条，NAT 示例改为 `8080 → 80`
+
+#### ACL：没写 `acl number`、没进 ACL 视图就写 `rule`
+
+`rule` 只属于 ACL 视图，VRP 在系统视图 / 接口视图会直接报 `Unrecognized command`。
+AI 生成的配置常见漏写 `acl number`、把 `acl number` 写在 `rule` 后面、`quit` 后没重新进入继续写 `rule`。
+
+- `vrpLint` 新增第 3.6 条：跟踪 ACL 视图状态，`rule` 出现在视图外报错并提示补 `acl number`
+  （区分系统视图 / 接口视图 / quit 后重进）
+- ACL 编号范围校验（基本 2000~2999、高级 3000~3999、交换机二层 4000~4999）
+- 基本 ACL（2000~2999）里写协议或 `destination` 报错，提示改用高级 ACL
+- 引用 ACL 的命令（`nat outbound` / `traffic-filter` / `security acl` / `firewall packet-filter` /
+  `if-match acl`）核对必须先创建，漏建或先引用后创建都报错
+- `checkPlan` 把 AI 生成配置的 lint error 列进生成结果清单，不用等应用到画布才发现
+- `ai.js` 提示词新增第 15 条 ACL 规则与基本 / 高级 ACL 写法示例
+
+#### 按实机配置补齐的四类写法
+
+- `vlan batch` 区间写法（`vlan batch 4 to 7 24`）：展开区间后再判断 `port default vlan` 是否已创建，避免误报
+- 命名 ACL 带编号（`acl name sz1 3999`）：识别编号并做基本 ACL 校验
+- 命名 ACL 引用（`traffic-filter inbound acl name sz1`、`if-match acl name …`）：核对命名 ACL 已创建
+- VTY 引用（`user-interface` 下的 `acl 2000 inbound`）：同样核对 ACL 已创建
+
+### 验证
+
+| 项目 | 结果 |
+|---|---|
+| 本机单设备配置（`vrpcfg.zip` 里的 `vrpcfg.cfg` 115 份 + 独立 `.cfg` 270 份） | 385 份，lint 0 error / 0 warning（`save` 除外） |
+| 本机拓扑（115 个 `.topo`，108 个可解析） | 反向生成 6533 行配置，lint 0 error / 0 warning |
+| 官方命令库比对（102 个拓扑 + 13 个场景） | 8566 行，可判定 2677 行，不匹配 0 行 |
+| 回归测试 | `test-lint` 65 项、`test-cmdlib` 9 项全部通过 |
+
+### 已知限制
+
+补充两条实机扫描发现的限制：eNSP 保留型号 `Router`（本机 7 个拓扑、77 台设备）导入时会被丢弃；
+AR2220 / AR3260 用 `board add` 扩展出的 `GE1/0/0` 等端口超出内置 3 口模型，导入 / 导出时端口对不上。
+
+---
+
 ## v1.1.0 — 2026-12-13
 
 这一版做两件事：**接上 eNSP 的真实环境**，以及**把命令按实际 VRP 版本校准**。

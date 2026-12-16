@@ -61,5 +61,11 @@ jobs:
           tail -n +2 "$note" | sed '/./,$!d' > /tmp/body.md   # 去掉正文开头的空行
           echo "标题: $title"
           echo "正文: $(wc -c < /tmp/body.md) 字节"
-          gh release edit "$TAG" --title "$title" --notes-file /tmp/body.md
-          echo "已更新 $TAG"
+          # Release 还不存在（新打的标签）就创建，已存在就改说明
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$title" --notes-file /tmp/body.md
+            echo "已更新 $TAG"
+          else
+            gh release create "$TAG" --title "$title" --notes-file /tmp/body.md
+            echo "已创建 $TAG"
+          fi

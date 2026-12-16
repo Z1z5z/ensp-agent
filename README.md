@@ -5,7 +5,7 @@
 单文件网页，零依赖；13 个实验场景覆盖路由 / 交换 / 防火墙 / 无线，另带一个自由拖拽的拓扑编辑器。
 生成的每一条命令都按本机 eNSP 的 VRP 版本核对过，并用 eNSP 自带的命令库做过语法校验。
 
-当前版本 **v1.1**　·　需要 Node.js（仅执行功能需要）　·　`npm install` 不需要
+当前版本 **v1.2**　·　需要 Node.js（仅执行功能需要）　·　`npm install` 不需要
 
 ---
 
@@ -372,8 +372,8 @@ D:\eNSP\vboxserver\devices\LSW\s5700\commands.xml   24914 条语法模板
 - 命令头只有 1 个词（`port` / `rule` / `stp`）→ 只用于确认
 - 命令头不在库里（`interface` / `ip address` / `save`）→ 跳过
 
-**结果**：本机 57 个真实拓扑（含 eNSP 自带的官方实验拓扑）+ 13 个场景，共 5002 行命令，
-其中 1444 行可被官方库判定，**不匹配 0 行**。反例 `port default vlan 5000`（超出 1-4094）、
+**结果**：本机 115 个 `.topo`（108 个可解析，含 eNSP 自带官方实验拓扑）+ 13 个场景，共 8566 行命令，
+其中 2677 行可被官方库判定，**不匹配 0 行**。反例 `port default vlan 5000`（超出 1-4094）、
 `stp mode foo` 都能被抓出。
 
 ### 已经修掉的坑
@@ -536,7 +536,7 @@ MCP 端的生成逻辑是从 `index.html` 里**实时解析复用**的，不是�
 
 ```bash
 node mcp/test-cmdlib.js   # 用 eNSP 官方命令库校验生成结果（需装 eNSP）
-node mcp/test-lint.js     # 13 个场景 + 自由拓扑 + 反例，50 项
+node mcp/test-lint.js     # 13 个场景 + 自由拓扑 + 反例，65 项
 node mcp/test-mcp.js      # 11 个 MCP 工具，45 项
 ```
 
@@ -555,4 +555,4 @@ node mcp/test-mcp.js      # 11 个 MCP 工具，45 项
 
 ## 版本历史
 
-见 [CHANGELOG.md](CHANGELOG.md)。当前 **v1.1**（2026-12-13）。
+见 [CHANGELOG.md](CHANGELOG.md)。当前 **v1.2**（2026-12-16）。

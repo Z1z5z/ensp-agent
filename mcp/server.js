@@ -18,7 +18,7 @@ const HTML = path.join(ROOT, "index.html");
 const OUT_DIR = path.join(ROOT, "out");
 
 const SERVER_NAME = "ensp-script-writer";
-const SERVER_VERSION = "1.0.0";
+const SERVER_VERSION = "1.2.0";
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
 
 /* ============================================================
