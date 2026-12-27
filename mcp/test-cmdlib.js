@@ -228,7 +228,7 @@ for (const f of [...new Set(topos)]) {
     collect(s, n.model, "拓扑:" + path.basename(f));
   }
 }
-console.log("参与校验: 13 个场景 + " + topoCount + " 个拓扑，命令 " + lines.length + " 行\n");
+console.log("参与校验: " + gen.SCENARIOS.length + " 个场景 + " + topoCount + " 个拓扑，命令 " + lines.length + " 行\n");
 
 /* ---------- 4. 判定 ---------- */
 let checked = 0, confirmed = 0;
@@ -277,7 +277,7 @@ for (const sc of gen.SCENARIOS) {
   }
 }
 console.log("    命令错误合计 " + lintErr);
-ok(lintErr === 0, "13 个场景不应有命令错误");
+ok(lintErr === 0, "场景不应有命令错误（已移除则为 0）");
 
 console.log("\n[3] 反例：库必须能抓出越界/非法参数");
 const cases = [

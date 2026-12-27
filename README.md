@@ -1,11 +1,12 @@
-# eNSP 脚本生成器
+# eNSP Manager
 
 华为 eNSP 实验的**配置脚本生成 + 拓扑生成 + 一键执行**工具。
 
-单文件网页，零依赖；13 个实验场景覆盖路由 / 交换 / 防火墙 / 无线，另带一个自由拖拽的拓扑编辑器。
+单文件网页，零依赖；自由拖拽拓扑、读取已有 `.topo` 与 `.cfg`、一键下发到 eNSP，还带 AI 生成。
 生成的每一条命令都按本机 eNSP 的 VRP 版本核对过，并用 eNSP 自带的命令库做过语法校验。
+（内置的 13 个示例场景已全部移除，现在专注「已有拓扑 + 配置 + 执行」的工作流。）
 
-当前版本 **v1.2**　·　需要 Node.js（仅执行功能需要）　·　`npm install` 不需要
+当前版本 **v1.2.1**　·　需要 Node.js（仅执行功能需要）　·　`npm install` 不需要
 
 ---
 
@@ -25,15 +26,14 @@
 
 ## 这是什么
 
-三件事：
+核心能力：
 
 | 能力 | 说明 |
 |---|---|
-| **出配置** | 选场景、调参数，直接拿到每台设备的完整 VRP 配置 |
-| **出拓扑** | 生成能在 eNSP 里直接打开的 `.topo`，设备已连线、PC 已预置 IP |
-| **能执行** | 把配置逐条下发到运行中的 eNSP 设备，实时看回显 |
-
-反向也支持：把已有的 `.topo` 读回来，连上设备读出每个接口的真实地址。
+| **读配置** | 读取其他 AI / eNSP 生成的 `.cfg`、`vrpcfg.cfg`、`vrpcfg.zip`，按 sysname 挂到已打开拓扑里的同名设备，带命令自检 |
+| **出拓扑** | 自由拖拽设备连线，或在画布上改已有 `.topo`，导出 eNSP 可直接打开的 `.topo` |
+| **AI 生成** | 用一句话描述需求，生成拓扑 + 每台设备的完整 VRP 配置 |
+| **能执行** | 把选中设备的配置逐条下发到运行中的 eNSP 设备，实时看回显 |
 
 ---
 
@@ -41,7 +41,7 @@
 
 ### 方式一：只生成，不执行（双击即用）
 
-双击 `index.html`，浏览器打开就能用。选场景、调参数、复制脚本、下载 `.cfg` 和 `.topo`。
+双击 `index.html`，浏览器打开就能用。搭拓扑、读取 `.topo` / `.cfg`、查看命令自检、下载 `.cfg` 和 `.topo`。
 
 这种方式**不能用执行功能**——浏览器无法直接访问本地端口。
 
@@ -50,7 +50,8 @@
 1. 双击 `start.bat`（或在本目录执行 `node server.js`）
 2. 浏览器打开 http://localhost:8080
 3. 打开 eNSP，加载拓扑，启动设备（等图标变绿）
-4. 网页里选场景 → 下载拓扑 → 用 eNSP 打开 → 选设备 → 点「执行」
+4. 网页里「读取 .topo」打开已有拓扑（或在画布里拖出拓扑 →「下载 .topo」→ 用 eNSP 打开）→ 启动设备
+5. 「读取 .cfg」把其他 AI 生成的配置挂到拓扑里的同名设备 → 选中设备 →「执行选中设备」
 
 需要本机装了 Node.js（[下载](https://nodejs.org)），不需要 `npm install`，零依赖。
 
@@ -58,21 +59,9 @@
 
 ## 功能
 
-### 场景库（13 个）
+### 自由拓扑编辑器（默认主界面）
 
-| 分类 | 场景 |
-|---|---|
-| 二层 | VLAN 间路由、单臂路由、链路聚合 + RSTP |
-| 路由 | 静态路由、OSPF 单区域、OSPF 多区域 + 虚连接 |
-| 安全 | NAT 出口、IPsec VPN |
-| 防火墙 | USG6000V 出口、USG6000V 双机热备、USG5500 出口 |
-| 无线 | WLAN 组网（AC6605 + AP） |
-
-每个场景支持参数化（网段、VLAN ID、公网地址等），改参数后配置实时重算。
-
-### 自由拓扑
-
-点右上角「自由拓扑」进入编辑器，场景那套固定拓扑就不再限制你。
+打开页面直接进入画布。
 
 1. 左侧设备库点一下 → 设备进画布
 2. 拖动节点摆位置
@@ -91,7 +80,7 @@
 
 ### 读取已有拓扑（`.topo` 反向导入）
 
-工具栏点「读取 .topo」，选一个 eNSP 存过的拓扑文件；也可以直接把 `.topo` 拖进画布。
+工具栏工具栏点「读取 .topo」，选一个 eNSP 存过的拓扑文件；也可以直接把 `.topo` 拖进画布。
 
 读进来的是：
 
@@ -108,6 +97,17 @@
 - 型号不在支持列表时按同系列归一（AR1220 → AR2220、AC6005 → AC6605、Laptop → PC），并在提示里列出
 - 老 eNSP 偶尔把文件存成 ANSI，读取时自动从 UTF-8 退回 GBK
 - 端口名按设备型号的端口规则反算，个别型号（如 USG6000V 的 `GE0/0/0`）已单独处理
+
+### 读取配置文件（`.cfg` / `vrpcfg.cfg` / `vrpcfg.zip`）
+
+**用途：把其他 AI / eNSP 生成的配置直接用来配置已打开拓扑里的设备。** 先「读取 .topo」把拓扑打开，再点「读取 .cfg」选一个或多个配置文件（也可以把 `.cfg` / `vrpcfg.zip` 拖进画布）。
+
+- 每份配置按 `sysname`（没有则用文件名）去匹配画布上已有的设备名，**匹配上就把配置挂到那台设备的 `aiConfig`，不会新建任何设备**
+- 画布为空时会提示先「读取 .topo」；配置里的设备名在画布上找不到时，提示里会列出画布现有的设备名
+- 匹配后自动选中刚挂上配置的设备，右侧「设备配置」可展开看全文与行数，下方直接给出 `vrpLint` 自检结果（报错 / 提醒的行号与原因），然后「执行选中设备」即可下发
+- 认两种格式：eNSP `display current-configuration` 存档（`[V200R003C00]` 开头、顶层命令带一个前导空格、`#` 分节）和手写脚本片段（缺 `system-view` 会自动补在开头）
+- 自动识别配置所属型号（仅用于自检）：`security-policy` / `hrp` → USG6000V，`firewall packet-filter` → USG5500，`capwap source` / `vap-profile` → AC6605，含 `Ethernet0/0/x` 的交换配置 → S3700，其余交换配置 → S5700，路由器 → AR2220
+- 支持一次多选；`.zip`（eNSP 的 `vrpcfg.zip`）会取里面的 `vrpcfg.cfg`；GBK / ANSI 编码自动兼容
 
 ### 读取每台设备每个接口的地址
 
@@ -303,10 +303,14 @@ eNSP 每台设备的 console 都映射到一个本地 telnet 端口，端口号�
 
 `save` 的 `[Y/N]` 确认会自动应答，脚本里紧跟的 `y` 会被跳过，不会重复确认。
 
+**登录界面 / 首次改密**：防火墙和开了 AAA 的设备连上后可能停在 `Username:` / `Password:`。可以在启动服务前设置环境变量 `ENSP_USER`、`ENSP_PASSWORD` 让工具自动登录（只尝试一次，失败立即停止，避免 USG 连续失败 3 次锁定约 5 分钟）；不设置时会在执行面板提示「设备停在登录界面，请先在 eNSP 控制台手工登录」。遇到 `The password needs to be changed` / `Please input old password` 这类改密交互时脚本不会自动回 `y`，会停下并提示去 eNSP 控制台手工处理（USG 的 `manager-user admin` 改密还会随 HRP 同步覆盖备机）。
+
 **执行前必读**
 
 - **设备必须已启动**（eNSP 里图标是绿色），否则端口不监听
 - **关闭 eNSP 里的设备命令行窗口**，否则会和我们抢占同一个 console
+- **不要在 eNSP 外面用 VBoxManage 操作 eNSP 的虚拟机**：会造成 eNSP 控制台串口失同步（console 只回 `#`）或再启动时报「错误代码 40」，在 eNSP 客户端里停止再启动设备（或关闭重开 `.topo`）即可恢复
+- **USG6000V 改管理员口令要手工做**：`manager-user admin` 在 AAA 视图下，`password cipher` 会要求先输入旧密码；它是 HRP `(+B)` 同步项，一端改了会覆盖另一端。自动下发的 `.cfg` 里不要带口令行
 - 端口扫描范围默认 2000-2100。扫不到就手动在页面上选
 - 部分 Windows 机器保留 1956-2155 端口段（Hyper-V / WSL 所致），此时 eNSP 可能用其他端口
 
@@ -334,9 +338,18 @@ eNSP 每台设备的 console 都映射到一个本地 telnet 端口，端口号�
 | `nat outbound` / `traffic-filter` / `security acl` 等引用的 ACL 还没用 `acl number` 创建（含命名 ACL `acl name`、VTY 的 `acl 2000 inbound`） | 报错 |
 | 基本 ACL（2000~2999）里写协议或 `destination` | 报错 |
 | `port default vlan` 前未创建 VLAN | 报错 |
+| S3700 端口越界（只有 `Ethernet0/0/1~22` + `GigabitEthernet0/0/1~2`） | 报错 |
+| AR 的 Console（`user-interface console 0`）配 `authentication-mode aaa`（eNSP 会 Local authentication is rejected 锁死 Console） | 报错 |
+| USG6000V 写 `local-user`（管理员账号是 `manager-user admin`）或把 `manager-user admin password …` 整行下发 | 报错 |
+| USG6000V 的 `GigabitEthernet0/0/0` 配了 IP 但没先 `undo ip binding vpn-instance default`（带外管理口，默认在 vpn-instance default，路由不进 Public） | 报错 |
+| `undo ip binding vpn-instance default` 写在 `ip address` 之后（会清空已配的 IPv4） | 提醒 |
+| USG6000V 配了 `hrp enable`：之前的 `security-policy` / `nat-policy` 不会自动同步到备机 | 提醒 |
+| USG6000V 配了 `hrp enable` 还写了 `ip route-static`（HRP 不同步静态路由，备机要单独配） | 提醒 |
 | trunk 口没 `allow-pass` | 提醒 |
 | 子接口号与 `dot1q vid` 不一致 | 提醒 |
 | 末尾没 `save` | 提醒 |
+
+> 接口名带空格的规则对 USG6000V 不生效：实机接受 `interface LoopBack 0`、`hrp interface GigabitEthernet 1/0/2 remote …` 这类写法。
 
 终端（PC / Server / Client / Laptop / STA）、AP、Hub 没有命令行，不参与校验。
 
@@ -372,7 +385,7 @@ D:\eNSP\vboxserver\devices\LSW\s5700\commands.xml   24914 条语法模板
 - 命令头只有 1 个词（`port` / `rule` / `stp`）→ 只用于确认
 - 命令头不在库里（`interface` / `ip address` / `save`）→ 跳过
 
-**结果**：本机 115 个 `.topo`（108 个可解析，含 eNSP 自带官方实验拓扑）+ 13 个场景，共 8566 行命令，
+**结果**：本机 115 个 `.topo`（108 个可解析，含 eNSP 自带官方实验拓扑），共 8566 行命令，
 其中 2677 行可被官方库判定，**不匹配 0 行**。反例 `port default vlan 5000`（超出 1-4094）、
 `stp mode foo` 都能被抓出。
 
@@ -431,8 +444,8 @@ AC6605 物理口默认是二层口，`ip address` 会被拒。现在和交换机
 | AR201 | 2 × GE0/0/0~1 | 是 | 小路由器 |
 | AR3260 | 3 × GE0/0/0~2 | 是 | 多业务路由器 |
 | S5700 | 24 × GE0/0/1~24 | 是 | 三层交换机 |
-| S3700 | 24 × GE0/0/1~24 | 是 | 二层交换机 |
-| USG6000V | 7 × GE1/0/0~6 | 是 | 防火墙，默认拒绝跨域 |
+| S3700 | 22 × Ethernet0/0/1~22 + 2 × GE0/0/1~2 | 是 | 二层交换机（eNSP 实际端口：22 个百兆 + 2 个千兆上联口） |
+| USG6000V | 1 × GE0/0/0 + 7 × GE1/0/0~6 | 是 | 防火墙，默认拒绝跨域；GE0/0/0 是带外管理口，默认绑 vpn-instance default，做业务口需先 undo ip binding |
 | USG5500 | 3 × GE0/0/0~2 | 是 | 老防火墙，V300 体系 |
 | AC6605 | 24 × GE0/0/1~24 | 是 | 无线 AC，物理口是二层口 |
 | AP4030 | 2 × GE0/0/0~1 | 否 | 由 AC 通过 CAPWAP 下发配置 |
@@ -497,7 +510,7 @@ USG6000V 的端口索引规则是按样本推的（`GE1/0/x` → x+1）。接错
 ## 目录结构
 
 ```
-ensp-agent/
+ensp-manager/
 ├── index.html          # 主界面，单文件，无外部依赖
 ├── server.js           # 本地服务：静态托管 + WebSocket + telnet 桥接 + AI 接口
 ├── ai.js               # AI 提示词与模型调用（OpenAI 兼容）
@@ -505,7 +518,7 @@ ensp-agent/
 ├── start.bat           # Windows 一键启动
 ├── CHANGELOG.md        # 版本历史
 └── mcp/                # MCP 服务（纯增量，不影响网页版）
-    ├── server.js       # 11 个工具
+    ├── server.js       # 7 个工具（示例场景类工具已移除）
     ├── extract.js      # 从 index.html 实时抽取生成器逻辑
     └── test-*.js       # 回归测试
 ```
@@ -529,15 +542,15 @@ PORT=9000 SCAN_FROM=2000 SCAN_TO=2200 node server.js
 
 MCP 端的生成逻辑是从 `index.html` 里**实时解析复用**的，不是另写一份，所以两边永远一致。
 
-配置写在 `~/.workbuddy-ai/mcp.json`，需要在连接器管理页面点「信任」后新开会话生效。
+配置写在 `~/.workbuddy/mcp.json`（用户级，所有工作区通用），服务名 `ensp-manager`，需要在连接器管理页面点「信任」后新开会话生效。
 工具清单与用法见 [`mcp/README.md`](mcp/README.md)。
 
 ### 回归测试
 
 ```bash
 node mcp/test-cmdlib.js   # 用 eNSP 官方命令库校验生成结果（需装 eNSP）
-node mcp/test-lint.js     # 13 个场景 + 自由拓扑 + 反例，65 项
-node mcp/test-mcp.js      # 11 个 MCP 工具，45 项
+node mcp/test-lint.js     # 自由拓扑 + 实机 cfg 读取 + 踩坑规则 + 反例，71 项
+node mcp/test-mcp.js      # 7 个 MCP 工具，31 项
 ```
 
 ---
@@ -549,10 +562,10 @@ node mcp/test-mcp.js      # 11 个 MCP 工具，45 项
 - **eNSP 保留型号 `Router` 不认识**：这是 eNSP 里「只做保留、不再维护」的旧通用路由器，型号名就是 `Router`。导入时会丢；如果整个拓扑全是 `Router`，画布会是空的（本机路由技术课程有 7 个这样的拓扑，共 77 台）
 - **AR2220 / AR3260 加板卡的端口**：`.topo` 里用 `board add` 扩展出的 `GE1/0/0` 之类接口不在工具内置的 3 个口模型里，导入/导出时这些端口会对不上；只建 3 个内置口的拓扑不受影响
 - **`.topo` 不含设备配置**：读回来的配置是按网段和拓扑重新推的，不是你原来敲的那份。要拿真实配置只能连设备读
-- **自由拓扑只生成骨架**：有 IP 规划时给接口地址、VLAN、Vlanif；业务配置（OSPF、NAT、WLAN 等）请回场景页生成或用 AI 生成。自由拓扑不知道你要跑什么协议，硬塞一套反而是错的
+- **自由拓扑只生成骨架**：有 IP 规划时给接口地址、VLAN、Vlanif；业务配置（OSPF、NAT、WLAN 等）请用「AI 生成」或「读取 .cfg」挂进来。自由拓扑不知道你要跑什么协议，硬塞一套反而是错的
 
 ---
 
 ## 版本历史
 
-见 [CHANGELOG.md](CHANGELOG.md)。当前 **v1.2**（2026-12-16）。
+见 [CHANGELOG.md](CHANGELOG.md)。当前 **v1.2.1**（2026-12-28）。

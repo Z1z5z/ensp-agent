@@ -4,6 +4,52 @@
 
 ---
 
+## v1.2.1 — 2026-12-28
+
+项目改名为 **eNSP Manager**，定位收敛到「已有拓扑 + 配置 + 执行」：移除内置示例场景，
+重点做自由拓扑、读取 `.cfg` 直接配置已打开拓扑里的设备，并把实机踩坑沉淀成自检与登录处理。
+
+### 改名
+
+- 项目 / 页面 / exe / 文档统一改名为 **eNSP Manager**（仓库 `ensp-agent` → `ensp-manager`）
+- 页面标题与顶栏徽标、exe 文件名与窗口标题、桌面快捷方式、MCP 服务名（`ensp-manager`）同步更新
+- 兼容保留：浏览器本地存储 key（`ensp-agent-state-v1` / `ensp-agent-builder-v1`）与 exe 数据目录沿用旧名，已有画布与设置不丢
+
+### 移除
+
+- 删除全部 13 个内置示例场景（场景数据、参数栏、拓扑预览、场景页渲染），打开页面直接进入自由拓扑画布
+- MCP 同步下线 `list_scenarios` / `get_scenario` / `generate_config` / `generate_topo`，保留 7 个工具
+  （`list_devices` / `build_topology` / `plan_subnets` / `read_topo` / `scan_devices` / `execute_script` / `deploy_topology`）
+
+### 新增
+
+- **读取 `.cfg` 改为配置已打开拓扑里的设备**：按 `sysname` 匹配画布上的同名设备并挂上配置，不再新建设备；
+  未匹配会提示并列出画布现有设备名；支持 `.cfg` / `.txt` / `vrpcfg.zip`、GBK、display 存档与脚本片段
+- 属性面板显示「设备配置」全文与 `vrpLint` 自检明细，型号可下拉修改；配置仍有自检可查
+- **实机踩坑规则进自检**：
+  - S3700 实际端口为 22 × `Ethernet0/0/1~22` + 2 × `GE0/0/1~2`
+  - USG6000V 增加 `GE0/0/0`（带外管理口，做业务口需先 `undo ip binding vpn-instance default`）
+  - USG6000V 允许带空格的接口名写法，不再误报
+  - AR Console 配 `authentication-mode aaa` 会锁死，报错
+  - `manager-user admin password cipher ...` 整行下发会 `Too many parameters`，报错
+  - `hrp enable` 的同步范围（只同步带 `(+B)` 的命令，静态路由不同步）给出提醒
+- **执行链路登录探测**：识别 `Username:` / `Password:` / 首次强制改密 / `Authentication fail`，
+  支持 `ENSP_USER` / `ENSP_PASSWORD` 自动登录（只试一次，失败即停）；脚本下发遇到改密或旧密码交互不再自动回 `y`
+- `pool does not exist` 这类无害回显不再标红
+- AI 提示词按上述规则同步更新（设备端口表 + 硬性规则）
+
+### 修复
+
+- 打包版「端口设置 / 服务日志」按钮从右下角挪到顶栏右侧，不再遮挡画布右下角按钮
+
+### 验证
+
+- `node mcp/test-lint.js` / `node mcp/test-cmdlib.js` / `node mcp/test-mcp.js` 全部通过
+- 共享任务的 10 份实机 cfg 与本机 385 份真实配置（270 `.cfg` + 115 `vrpcfg.zip`）解析 + 自检 0 报错
+- 真实浏览器端到端：读取 26 台设备拓扑 → 读 10 份 cfg 全部匹配到已有设备、节点数不变
+
+---
+
 ## v1.2.0 — 2026-12-16
 
 这一版把「命令自检」按**本机真实拓扑和配置**重新校准了一遍：

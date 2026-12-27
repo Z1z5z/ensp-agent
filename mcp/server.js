@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * eNSP Script Writer —— MCP 服务（stdio 传输，零依赖）
+ * eNSP Manager —— MCP 服务（stdio 传输，零依赖）
  *
  * 复用上一级 index.html 里的生成器逻辑（只读，不修改网页项目），
  * 把「场景脚本 / topo 文件 / 自由拓扑 / 设备执行」暴露成 MCP 工具，
@@ -17,8 +17,8 @@ const ROOT = path.join(__dirname, "..");
 const HTML = path.join(ROOT, "index.html");
 const OUT_DIR = path.join(ROOT, "out");
 
-const SERVER_NAME = "ensp-script-writer";
-const SERVER_VERSION = "1.2.0";
+const SERVER_NAME = "ensp-manager";
+const SERVER_VERSION = "1.2.1";
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
 
 /* ============================================================
@@ -933,64 +933,10 @@ async function toolDeployTopology(args) {
    ============================================================ */
 const TOOLS = [
   {
-    name: "list_scenarios",
-    description: "列出内置的 eNSP 实验场景（VLAN/静态路由/OSPF/NAT/VRRP/链路聚合/IPsec/防火墙/WLAN 等）。可传 keyword 过滤。",
-    inputSchema: {
-      type: "object",
-      properties: {
-        keyword: { type: "string", description: "按关键词过滤，如 ospf、防火墙、无线" }
-      }
-    },
-    handler: toolListScenarios
-  },
-  {
-    name: "get_scenario",
-    description: "查看某个场景的详情：参数、设备清单，可选返回每台设备的完整配置脚本。",
-    inputSchema: {
-      type: "object",
-      properties: {
-        id: { type: "string", description: "场景 id，如 ospf-single" },
-        params: { type: "object", description: "覆盖默认参数，如 {\"area\":\"0\"}" },
-        with_script: { type: "boolean", description: "是否返回完整配置脚本" }
-      },
-      required: ["id"]
-    },
-    handler: toolGetScenario
-  },
-  {
     name: "list_devices",
     description: "列出支持的设备型号（AR 路由器 / S 交换机 / USG 防火墙 / AC+AP / PC、Server、Client 等终端）及其端口。",
     inputSchema: { type: "object", properties: {} },
     handler: toolListDevices
-  },
-  {
-    name: "generate_config",
-    description: "按场景生成 VRP 配置脚本。可指定单台设备，也可返回全部。默认同时落盘到 out/ 目录。",
-    inputSchema: {
-      type: "object",
-      properties: {
-        scenario: { type: "string", description: "场景 id" },
-        params: { type: "object", description: "场景参数覆盖" },
-        device: { type: "string", description: "只取某一台设备的配置，如 R1" },
-        save_to_file: { type: "boolean", description: "是否写入文件，默认 true" }
-      },
-      required: ["scenario"]
-    },
-    handler: toolGenerateConfig
-  },
-  {
-    name: "generate_topo",
-    description: "按场景生成 eNSP 可打开的 .topo 拓扑文件（设备位置、连线、PC 的 IP 启动参数都写进去了）。",
-    inputSchema: {
-      type: "object",
-      properties: {
-        scenario: { type: "string", description: "场景 id" },
-        params: { type: "object", description: "场景参数覆盖" },
-        file_name: { type: "string", description: "输出文件名（不含扩展名）" }
-      },
-      required: ["scenario"]
-    },
-    handler: toolGenerateTopo
   },
   {
     name: "build_topology",
@@ -1207,9 +1153,10 @@ function handle(msg) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
         instructions:
-          "eNSP 脚本与拓扑生成器。常用流程：list_scenarios 选场景 → generate_topo 出 .topo → " +
-          "generate_config 出配置 → scan_devices 找端口 → execute_script 下发。" +
-          "要自定义网络时用 build_topology 一次生成端口分配、网段规划和全部配置。"
+          "eNSP 拓扑与配置工具（内置示例场景已移除）。常用流程：" +
+          "build_topology 自由搭拓扑并生成端口/网段/配置 → 导出 .topo → " +
+          "scan_devices 找端口 → execute_script / deploy_topology 下发；" +
+          "已有拓扑可用 read_topo 读回并生成骨架配置。"
       });
       return;
     }

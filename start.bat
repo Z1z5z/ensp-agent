@@ -1,11 +1,11 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-title eNSP Script Generator
+title eNSP Manager
 
 echo.
 echo   ============================================
-echo     eNSP Script Generator
+echo     eNSP Manager
 echo   ============================================
 echo.
 echo   Starting local server...

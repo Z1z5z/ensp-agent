@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>eNSP 脚本生成器 · 华为 VRP 配置</title>
+<title>eNSP Manager · 华为 VRP 配置</title>
 <style>
 :root{
   --bg:#f5f7fb;
@@ -333,9 +333,7 @@ code{font-family:inherit}
 .topo-legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
 
 /* ---------- 自由拓扑编辑器 ---------- */
-.builder{display:none;grid-template-columns:168px minmax(0,1fr) 236px;height:calc(100vh - 64px)}
-body.builder-mode .layout{display:none}
-body.builder-mode .builder{display:grid}
+.builder{display:grid;grid-template-columns:168px minmax(0,1fr) 236px;height:calc(100vh - 64px)}
 
 .bld-lib{border-right:1px solid var(--border);background:var(--panel);padding:14px 10px;overflow-y:auto}
 .lib-group{
@@ -392,7 +390,6 @@ body.builder-mode .builder{display:grid}
   pointer-events:none;z-index:0;
 }
 .node-empty b{display:block;font-size:13px;color:var(--text);font-weight:650;margin-bottom:3px}
-#bldOpenBtn.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
 
 /* ---------- AI 生成弹层 ---------- */
 .ai-mask{
@@ -584,15 +581,26 @@ body.builder-mode .builder{display:grid}
 .bld-empty{font-size:11.5px;color:var(--muted)}
 .prop-row{margin-bottom:10px}
 .prop-row label{display:block;font-size:10.5px;font-weight:600;color:var(--muted);margin-bottom:3px}
-.prop-row input{
+.prop-row input,.prop-row select{
   width:100%;height:29px;padding:0 8px;border-radius:7px;border:1px solid var(--border);
   background:var(--panel-2);color:var(--text);font-size:12px;
   font-family:ui-monospace,Consolas,monospace;
 }
-.prop-row input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.prop-row input:focus,.prop-row select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .prop-row input:disabled{color:var(--muted);background:transparent;cursor:default}
 .prop-row input.bad{border-color:var(--danger)}
 .prop-row input.bad:focus{box-shadow:0 0 0 3px rgba(220,38,38,.14)}
+.prop-lint{margin-top:8px;font-size:10.5px;line-height:1.55;color:var(--warn)}
+.prop-lint.ok{color:var(--ok)}
+.prop-lint.err{color:var(--danger)}
+.prop-lint-list{margin-top:3px}
+.prop-lint-list summary{cursor:pointer;color:var(--muted);font-size:10.5px;outline:none}
+.prop-lint-list summary:hover{color:var(--accent)}
+.prop-lint-list ul{list-style:none;margin:5px 0 0;padding:0;max-height:150px;overflow-y:auto}
+.prop-lint-list li{padding:3px 0;border-top:1px dashed var(--border);word-break:break-word;color:var(--muted)}
+.prop-lint-list li b{font-family:ui-monospace,Consolas,monospace;margin-right:4px;opacity:.85}
+.prop-lint-list li.err{color:var(--danger)}
+.prop-lint-list li.warn{color:var(--warn)}
 .prop-warn{font-size:10px;color:var(--danger);margin-top:-5px;margin-bottom:9px;line-height:1.4}
 .prop-ports{margin-top:6px;max-height:198px;overflow-y:auto;padding-right:2px}
 .prop-ports div{
@@ -711,7 +719,7 @@ body.builder-mode .builder{display:grid}
       <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.4"/><circle cx="5" cy="18" r="2.4"/><circle cx="19" cy="18" r="2.4"/><path d="M12 7.4v4.2M10.6 13.4 6.4 16.2M13.4 13.4l4.2 2.8"/></svg>
     </div>
     <div>
-      <h1>eNSP 脚本生成器<span class="ver-tag" title="按 eNSP 1.3.00.100 的 VRP 语法核对">v1.2</span></h1>
+      <h1>eNSP Manager<span class="ver-tag" title="按 eNSP 1.3.00.100 的 VRP 语法核对">v1.2.1</span></h1>
       <p>华为 VRP 配置 · 路由 / 交换 / 防火墙 / 无线</p>
     </div>
   </div>
@@ -720,67 +728,11 @@ body.builder-mode .builder{display:grid}
       <svg viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18 15l.9 2.1 2.1.9-2.1.9L18 21l-.9-2.1-2.1-.9 2.1-.9z"/></svg>
       AI 生成
     </button>
-    <button class="btn" id="bldOpenBtn" title="自由拖拽设备搭拓扑，直接导出 .topo">
-      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="8.5" y="14" width="7" height="7" rx="1.6"/><path d="M6.5 10v2.6h11V10M12 12.6V14"/></svg>
-      自由拓扑
-    </button>
     <button class="icon-btn" id="themeBtn" title="切换主题">
       <svg id="themeIcon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
     </button>
   </div>
 </header>
-
-<main class="layout">
-  <aside class="sidebar">
-    <div class="panel-title">实验场景</div>
-    <div class="scenario-list" id="scenarioList"></div>
-  </aside>
-
-  <section class="workspace">
-    <div class="ws-head">
-      <div class="ws-head-top">
-        <div style="min-width:0">
-          <div class="ws-title"><span class="dot"></span><span id="wsName">—</span></div>
-          <div class="ws-sub" id="wsDesc"></div>
-        </div>
-        <div class="ws-tools">
-          <label class="switch" title="开启后保留 # 分节注释，用于保存为 .cfg 文件">
-            <input type="checkbox" id="cmtToggle">
-            <span class="track"></span>
-            <span>注释</span>
-          </label>
-          <button class="btn" id="copyAllBtn">
-            <svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
-            复制当前
-          </button>
-          <button class="btn primary" id="dlAllBtn">
-            <svg viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5M4 21h16"/></svg>
-            下载配置
-          </button>
-          <button class="btn" id="dlTopoBtn" title="生成 eNSP 可直接打开的 .topo 文件">
-            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="8.5" y="14" width="7" height="7" rx="1"/><path d="M6.5 10v2.5h11V10M12 12.5V14"/></svg>
-            下载拓扑
-          </button>
-          <button class="btn" id="openExecBtn" title="把当前设备脚本执行到 eNSP，实时看回显">
-            <svg viewBox="0 0 24 24"><path d="M8 5.6v12.8L19 12z"/></svg>
-            执行
-          </button>
-        </div>
-      </div>
-      <div class="param-bar" id="paramForm"></div>
-    </div>
-
-    <div class="tabs" id="tabs"></div>
-    <div class="code-wrap" id="codeWrap"></div>
-    <div class="tips">
-      <div class="tips-head">
-        <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-        配置要点
-      </div>
-      <ul id="tipsList"></ul>
-    </div>
-  </section>
-</main>
 
 <section class="builder" id="builder">
   <aside class="bld-lib">
@@ -793,6 +745,7 @@ body.builder-mode .builder{display:grid}
       <button class="btn sm" id="bldLinkBtn">连线</button>
       <button class="btn sm" id="bldIpBtn">IP 规划</button>
       <button class="btn sm" id="bldReadBtn" title="读取已有的 .topo 文件，还原设备与连线">读取 .topo</button>
+      <button class="btn sm" id="bldCfgBtn" title="读取 .cfg / vrpcfg.cfg（也支持 vrpcfg.zip），按 sysname 匹配已打开拓扑里的同名设备并挂上配置">读取 .cfg</button>
       <button class="btn sm" id="bldAddrBtn" title="连到设备上读每个接口的 IP 地址">读取地址</button>
       <button class="btn sm" id="bldAddrViewBtn" title="查看每台设备每个接口的地址">地址一览</button>
       <select class="bld-label-sel" id="bldLabelSel" title="连线标注显示什么">
@@ -804,6 +757,7 @@ body.builder-mode .builder{display:grid}
       <button class="btn sm" id="bldDelBtn">删除选中</button>
       <button class="btn sm" id="bldClearBtn">清空</button>
       <input type="file" id="bldTopoFile" accept=".topo,.xml" hidden>
+      <input type="file" id="bldCfgFile" accept=".cfg,.txt,.zip" multiple hidden>
       <span class="bld-hint" id="bldHint">从左侧点设备加入画布</span>
     </div>
     <div class="bld-canvas" id="bldCanvas">
@@ -819,7 +773,6 @@ body.builder-mode .builder{display:grid}
       <button class="btn primary" id="bldTopoBtn">下载 .topo</button>
       <button class="btn" id="bldScriptBtn">下载配置</button>
       <button class="btn" id="bldExecBtn" title="把选中设备的基础配置下发到 eNSP">执行选中设备</button>
-      <button class="btn" id="bldBackBtn">返回场景</button>
     </div>
   </aside>
 </section>
@@ -955,1432 +908,6 @@ body.builder-mode .builder{display:grid}
 "use strict";
 
 /* ============================================================
-   场景定义
-   每个场景：id / name / tag / desc / params / tips / build(p)
-   build 返回 [{name, model, script}]
-   脚本内 # 开头的行是注释，纯净模式会被剥离
-   ============================================================ */
-const SCENARIOS = [
-  {
-    id: "vlan-l3",
-    name: "VLAN 间路由",
-    tag: "二层",
-    desc: "三层交换机用 VLANIF 做网关，两个 VLAN 互访",
-    params: [
-      { key: "vlanA", label: "VLAN A ID", value: 10, type: "number" },
-      { key: "vlanB", label: "VLAN B ID", value: 20, type: "number" },
-      { key: "net", label: "网段前缀", value: "192.168" }
-    ],
-    tips: [
-      "交换机配 IP 只能配在 <code>Vlanif</code> 上，物理口写 <code>ip address</code> 会报错",
-      "<code>vlan batch</code> 必须早于 <code>port default vlan</code>",
-      "PC 的默认网关填 VLANIF 地址，不是交换机管理地址"
-    ],
-    build: p => {
-      const gwA = p.net + "." + p.vlanA + ".1";
-      const gwB = p.net + "." + p.vlanB + ".1";
-      return [{
-        name: "SW1", model: "S5700",
-        script:
-`# 三层交换机 VLAN 间路由
-system-view
-sysname SW1
-undo info-center enable
-
-# 创建 VLAN
-vlan batch ${p.vlanA} ${p.vlanB}
-
-# VLAN 网关
-interface Vlanif${p.vlanA}
- ip address ${gwA} 24
-interface Vlanif${p.vlanB}
- ip address ${gwB} 24
-
-# 终端接入端口
-interface GigabitEthernet0/0/1
- port link-type access
- port default vlan ${p.vlanA}
-interface GigabitEthernet0/0/2
- port link-type access
- port default vlan ${p.vlanB}
-
-return
-save
-y`
-      }];
-    }
-  },
-  {
-    id: "single-arm",
-    name: "单臂路由",
-    tag: "二层",
-    desc: "AR 路由器子接口做 VLAN 网关，交换机透传",
-    params: [
-      { key: "vlanA", label: "VLAN A ID", value: 10, type: "number" },
-      { key: "vlanB", label: "VLAN B ID", value: 20, type: "number" },
-      { key: "net", label: "网段前缀", value: "192.168" }
-    ],
-    tips: [
-      "子接口必须配 <code>arp broadcast enable</code>，漏了 VLAN 内 ping 不通网关",
-      "<code>dot1q termination vid</code> 的 VID 要和 VLAN ID 一致",
-      "交换机上联口必须是 trunk 且放行这两个 VLAN"
-    ],
-    build: p => {
-      const gwA = p.net + "." + p.vlanA + ".1";
-      const gwB = p.net + "." + p.vlanB + ".1";
-      return [{
-        name: "R1", model: "AR2220",
-        script:
-`# 单臂路由：子接口做 VLAN 网关
-system-view
-sysname R1
-undo info-center enable
-
-interface GigabitEthernet0/0/0
- undo shutdown
-
-interface GigabitEthernet0/0/0.${p.vlanA}
- dot1q termination vid ${p.vlanA}
- ip address ${gwA} 24
- arp broadcast enable
-
-interface GigabitEthernet0/0/0.${p.vlanB}
- dot1q termination vid ${p.vlanB}
- ip address ${gwB} 24
- arp broadcast enable
-
-return
-save
-y`
-      }, {
-        name: "SW1", model: "S5700",
-        script:
-`# 交换机侧：接入 + Trunk
-system-view
-sysname SW1
-undo info-center enable
-
-vlan batch ${p.vlanA} ${p.vlanB}
-
-interface GigabitEthernet0/0/1
- port link-type access
- port default vlan ${p.vlanA}
-
-interface GigabitEthernet0/0/2
- port link-type access
- port default vlan ${p.vlanB}
-
-interface GigabitEthernet0/0/24
- port link-type trunk
- port trunk allow-pass vlan ${p.vlanA} ${p.vlanB}
-
-return
-save
-y`
-      }];
-    }
-  },
-  {
-    id: "static-route",
-    name: "静态路由互联",
-    tag: "三层",
-    desc: "两台路由器通过 /30 互联，静态路由打通两侧内网",
-    params: [
-      { key: "link", label: "互联网段", value: "10.0.0" },
-      { key: "netA", label: "R1 内网", value: "192.168.1" },
-      { key: "netB", label: "R2 内网", value: "192.168.2" }
-    ],
-    tips: [
-      "<code>ip route-static</code> 的下一跳必须在直连网段内，否则路由不生效",
-      "/30 网段只有两个可用地址，互联用最省",
-      "用 <code>preference 80</code> 可以做浮动备份路由"
-    ],
-    build: p => [{
-      name: "R1", model: "AR2220",
-      script:
-`# R1：静态路由
-system-view
-sysname R1
-undo info-center enable
-
-interface GigabitEthernet0/0/0
- ip address ${p.link}.1 30
- undo shutdown
-interface GigabitEthernet0/0/1
- ip address ${p.netA}.1 24
- undo shutdown
-
-ip route-static ${p.netB}.0 24 ${p.link}.2
-
-return
-save
-y`
-    }, {
-      name: "R2", model: "AR2220",
-      script:
-`# R2：静态路由
-system-view
-sysname R2
-undo info-center enable
-
-interface GigabitEthernet0/0/0
- ip address ${p.link}.2 30
- undo shutdown
-interface GigabitEthernet0/0/1
- ip address ${p.netB}.1 24
- undo shutdown
-
-ip route-static ${p.netA}.0 24 ${p.link}.1
-
-return
-save
-y`
-    }]
-  },
-  {
-    id: "ospf-single",
-    name: "OSPF 单区域",
-    tag: "路由",
-    desc: "三台路由器链式组网，全部划入 area 0",
-    params: [
-      { key: "link1", label: "R1-R2 网段", value: "10.0.0" },
-      { key: "link2", label: "R2-R3 网段", value: "10.0.1" },
-      { key: "netA", label: "R1 内网", value: "192.168.1" },
-      { key: "netC", label: "R3 内网", value: "192.168.3" }
-    ],
-    tips: [
-      "<code>network</code> 后面是网段 + 反掩码，不是接口 IP",
-      "Router ID 显式指定，避免选举结果不符合预期",
-      "邻居卡在 Init/ExStart 先查两端 MTU 和区域号是否一致"
-    ],
-    build: p => [{
-      name: "R1", model: "AR2220",
-      script:
-`# R1：OSPF area 0
-system-view
-sysname R1
-undo info-center enable
-
-interface LoopBack0
- ip address 1.1.1.1 32
-interface GigabitEthernet0/0/0
- ip address ${p.link1}.1 30
- undo shutdown
-interface GigabitEthernet0/0/1
- ip address ${p.netA}.1 24
- undo shutdown
-
-ospf 1 router-id 1.1.1.1
- area 0
-  network ${p.link1}.0 0.0.0.3
-  network ${p.netA}.0 0.0.0.255
-  network 1.1.1.1 0.0.0.0
-
-return
-save
-y`
-    }, {
-      name: "R2", model: "AR2220",
-      script:
-`# R2：OSPF area 0（中间转发）
-system-view
-sysname R2
-undo info-center enable
-
-interface LoopBack0
- ip address 2.2.2.2 32
-interface GigabitEthernet0/0/0
- ip address ${p.link1}.2 30
- undo shutdown
-interface GigabitEthernet0/0/1
- ip address ${p.link2}.1 30
- undo shutdown
-
-ospf 1 router-id 2.2.2.2
- area 0
-  network ${p.link1}.0 0.0.0.3
-  network ${p.link2}.0 0.0.0.3
-  network 2.2.2.2 0.0.0.0
-
-return
-save
-y`
-    }, {
-      name: "R3", model: "AR2220",
-      script:
-`# R3：OSPF area 0
-system-view
-sysname R3
-undo info-center enable
-
-interface LoopBack0
- ip address 3.3.3.3 32
-interface GigabitEthernet0/0/0
- ip address ${p.link2}.2 30
- undo shutdown
-interface GigabitEthernet0/0/1
- ip address ${p.netC}.1 24
- undo shutdown
-
-ospf 1 router-id 3.3.3.3
- area 0
-  network ${p.link2}.0 0.0.0.3
-  network ${p.netC}.0 0.0.0.255
-  network 3.3.3.3 0.0.0.0
-
-return
-save
-y`
-    }]
-  },
-  {
-    id: "ospf-multi",
-    name: "OSPF 多区域",
-    tag: "路由",
-    desc: "四个区域 + 虚连接，area 2 通过 area 1 接入骨干",
-    params: [
-      { key: "l1", label: "R1-R2 网段", value: "10.0.0" },
-      { key: "l2", label: "R2-R3 网段", value: "10.1.0" },
-      { key: "l3", label: "R3-R4 网段", value: "10.2.0" },
-      { key: "l4", label: "R4-R5 网段", value: "10.3.0" }
-    ],
-    tips: [
-      "虚连接两端都要配 <code>vlink-peer</code>，填对方的 Router ID",
-      "非骨干区域必须有 ABR 直连 area 0，否则要用虚连接",
-      "<code>display ospf vlink</code> 看虚连接状态是否 Full"
-    ],
-    build: p => [{
-      name: "R1", model: "AR2220",
-      script:
-`# R1：骨干区域
-system-view
-sysname R1
-undo info-center enable
-
-interface LoopBack0
- ip address 1.1.1.1 32
-interface GigabitEthernet0/0/0
- ip address ${p.l1}.1 30
- undo shutdown
-
-ospf 1 router-id 1.1.1.1
- area 0
-  network ${p.l1}.0 0.0.0.3
-  network 1.1.1.1 0.0.0.0
-
-return
-save
-y`
-    }, {
-      name: "R2", model: "AR2220",
-      script:
-`# R2：ABR（area 0 + area 1），虚连接一端
-system-view
-sysname R2
-undo info-center enable
-
-interface LoopBack0
- ip address 2.2.2.2 32
-interface GigabitEthernet0/0/0
- ip address ${p.l1}.2 30
- undo shutdown
-interface GigabitEthernet0/0/1
- ip address ${p.l2}.1 30
- undo shutdown
-
-ospf 1 router-id 2.2.2.2
- area 0
-  network ${p.l1}.0 0.0.0.3
-  network 2.2.2.2 0.0.0.0
- area 1
-  network ${p.l2}.0 0.0.0.3
-  vlink-peer 4.4.4.4
-
-return
-save
-y`
-    }, {
-      name: "R3", model: "AR2220",
-      script:
-`# R3：area 1 内部路由器
-system-view
-sysname R3
-undo info-center enable
-
-interface LoopBack0
- ip address 3.3.3.3 32
-interface GigabitEthernet0/0/0
- ip address ${p.l2}.2 30
- undo shutdown
-interface GigabitEthernet0/0/1
- ip address ${p.l3}.1 30
- undo shutdown
-
-ospf 1 router-id 3.3.3.3
- area 1
-  network ${p.l2}.0 0.0.0.3
-  network ${p.l3}.0 0.0.0.3
-  network 3.3.3.3 0.0.0.0
-
-return
-save
-y`
-    }, {
-      name: "R4", model: "AR2220",
-      script:
-`# R4：ABR（area 1 + area 2），虚连接另一端
-system-view
-sysname R4
-undo info-center enable
-
-interface LoopBack0
- ip address 4.4.4.4 32
-interface GigabitEthernet0/0/0
- ip address ${p.l3}.2 30
- undo shutdown
-interface GigabitEthernet0/0/1
- ip address ${p.l4}.1 30
- undo shutdown
-
-ospf 1 router-id 4.4.4.4
- area 1
-  network ${p.l3}.0 0.0.0.3
-  network 4.4.4.4 0.0.0.0
-  vlink-peer 2.2.2.2
- area 2
-  network ${p.l4}.0 0.0.0.3
-
-return
-save
-y`
-    }]
-  },
-  {
-    id: "nat-out",
-    name: "NAT 出口上网",
-    tag: "安全",
-    desc: "Easy-IP 让内网共享公网地址，同时发布内网服务",
-    params: [
-      { key: "inside", label: "内网网段", value: "192.168.1" },
-      { key: "pubIp", label: "出口公网 IP", value: "200.1.1.1" },
-      { key: "ispGw", label: "运营商网关", value: "200.1.1.2" },
-      { key: "srvIp", label: "内网服务器", value: "192.168.1.100" }
-    ],
-    tips: [
-      "<code>dhcp enable</code> 必须在建地址池之前",
-      "NAT 的 ACL 用基本 ACL（2000-2999），只写 source",
-      "<code>nat outbound</code> 配在出口接口，不需要写方向参数"
-    ],
-    build: p => [{
-      name: "R1", model: "AR2220",
-      script:
-`# 出口路由器：NAT + DHCP
-system-view
-sysname R1
-undo info-center enable
-
-# 全局开启 DHCP
-dhcp enable
-
-ip pool vlan10
- gateway-list ${p.inside}.1
- network ${p.inside}.0 mask 255.255.255.0
- dns-list 114.114.114.114 8.8.8.8
- excluded-ip-address ${p.inside}.1 ${p.inside}.10
-
-# NAT 匹配内网流量
-acl number 2000
- rule 5 permit source ${p.inside}.0 0.0.0.255
-
-# 内网接口
-interface GigabitEthernet0/0/0
- ip address ${p.inside}.1 24
- undo shutdown
- dhcp select global
-
-# 出口接口：Easy-IP + 端口映射
-interface GigabitEthernet0/0/1
- ip address ${p.pubIp} 24
- undo shutdown
- nat outbound 2000
- nat server protocol tcp global current-interface 8080 inside ${p.srvIp} 80
-
-# 默认路由指向运营商
-ip route-static 0.0.0.0 0.0.0.0 ${p.ispGw}
-
-return
-save
-y`
-    }, {
-      name: "ISP1", model: "AR2220",
-      script:
-`# 模拟运营商，提供外网可达性
-system-view
-sysname ISP1
-undo info-center enable
-
-interface GigabitEthernet0/0/0
- ip address ${p.ispGw} 24
- undo shutdown
-interface LoopBack0
- ip address 8.8.8.8 32
-
-return
-save
-y`
-    }]
-  },
-  {
-    id: "vrrp",
-    name: "VRRP 双机热备",
-    tag: "高可用",
-    desc: "两台交换机做网关冗余，主设备故障自动切换",
-    params: [
-      { key: "vlan", label: "业务 VLAN", value: 10 },
-      { key: "net", label: "网段", value: "192.168.10" },
-      { key: "vip", label: "虚拟网关", value: "192.168.10.254" }
-    ],
-    tips: [
-      "VRRP 优先级不要写 255，那是 IP Owner 专用值",
-      "两台设备的 <code>vrid</code> 和 <code>virtual-ip</code> 必须完全一致",
-      "PC 的网关填虚拟 IP，不是任何一台设备的真实地址"
-    ],
-    build: p => [{
-      name: "SW1", model: "S5700",
-      script:
-`# SW1：VRRP 主设备
-system-view
-sysname SW1
-undo info-center enable
-
-vlan batch ${p.vlan}
-
-interface Vlanif${p.vlan}
- ip address ${p.net}.2 24
- vrrp vrid ${p.vlan} virtual-ip ${p.vip}
- vrrp vrid ${p.vlan} priority 120
- vrrp vrid ${p.vlan} preempt-mode timer delay 20
-
-interface GigabitEthernet0/0/1
- port link-type access
- port default vlan ${p.vlan}
-
-interface GigabitEthernet0/0/24
- port link-type trunk
- port trunk allow-pass vlan ${p.vlan}
-
-return
-save
-y`
-    }, {
-      name: "SW2", model: "S5700",
-      script:
-`# SW2：VRRP 备设备
-system-view
-sysname SW2
-undo info-center enable
-
-vlan batch ${p.vlan}
-
-interface Vlanif${p.vlan}
- ip address ${p.net}.3 24
- vrrp vrid ${p.vlan} virtual-ip ${p.vip}
- vrrp vrid ${p.vlan} priority 100
-
-interface GigabitEthernet0/0/1
- port link-type access
- port default vlan ${p.vlan}
-
-interface GigabitEthernet0/0/24
- port link-type trunk
- port trunk allow-pass vlan ${p.vlan}
-
-return
-save
-y`
-    }]
-  },
-  {
-    id: "lacp-stp",
-    name: "链路聚合 + RSTP",
-    tag: "二层",
-    desc: "双链路捆绑增加带宽，RSTP 防环并指定根桥",
-    params: [
-      { key: "vlans", label: "放行 VLAN", value: "10 20" }
-    ],
-    tips: [
-      "两端 Eth-Trunk 模式必须一致，一端 LACP 一端 manual 起不来",
-      "成员口加入 Eth-Trunk 后原配置被覆盖，不用单独配",
-      "<code>stp root primary</code> 优先级自动变成 0，比手工配 4096 更省事"
-    ],
-    build: p => [{
-      name: "SW1", model: "S5700",
-      script:
-`# SW1：Eth-Trunk + 根桥
-system-view
-sysname SW1
-undo info-center enable
-
-vlan batch ${p.vlans}
-
-interface Eth-Trunk1
- mode lacp-static
- trunkport GigabitEthernet0/0/23
- trunkport GigabitEthernet0/0/24
- port link-type trunk
- port trunk allow-pass vlan all
-
-stp mode rstp
-stp root primary
-
-interface GigabitEthernet0/0/1
- port link-type access
- port default vlan ${p.vlans.split(/\s+/)[0]}
- stp edged-port enable
-
-return
-save
-y`
-    }, {
-      name: "SW2", model: "S5700",
-      script:
-`# SW2：Eth-Trunk + 备份根桥
-system-view
-sysname SW2
-undo info-center enable
-
-vlan batch ${p.vlans}
-
-interface Eth-Trunk1
- mode lacp-static
- trunkport GigabitEthernet0/0/23
- trunkport GigabitEthernet0/0/24
- port link-type trunk
- port trunk allow-pass vlan all
-
-stp mode rstp
-stp root secondary
-
-interface GigabitEthernet0/0/1
- port link-type access
- port default vlan ${p.vlans.split(/\s+/)[0]}
- stp edged-port enable
-
-return
-save
-y`
-    }]
-  },
-  {
-    id: "ipsec",
-    name: "IPsec VPN 站点互联",
-    tag: "进阶",
-    desc: "两个站点通过公网建立 IKEv2 加密隧道",
-    params: [
-      { key: "netA", label: "站点 A 内网", value: "192.168.1" },
-      { key: "netB", label: "站点 B 内网", value: "192.168.2" },
-      { key: "pubA", label: "A 侧公网 IP", value: "10.0.0.1" },
-      { key: "pubB", label: "B 侧公网 IP", value: "10.0.0.2" },
-      { key: "psk", label: "预共享密钥", value: "Huawei@123" }
-    ],
-    tips: [
-      "两端 ACL 必须互为镜像：A 的 source 就是 B 的 destination",
-      "proposal 名称可以不同，但加密/认证算法必须完全一致",
-      "IKEv1 与 IKEv2 不能互通，<code>ike peer</code> 后的 <code>v2</code> 两端要统一",
-      "<code>display ike sa</code> 出现 RD 标志表示第一阶段协商成功"
-    ],
-    build: p => [{
-      name: "R1", model: "AR2220",
-      script:
-`# 站点 A：IPsec 发起方
-system-view
-sysname R1
-undo info-center enable
-
-# 感兴趣流
-acl number 3000
- rule 5 permit ip source ${p.netA}.0 0.0.0.255 destination ${p.netB}.0 0.0.0.255
-
-# IPsec 安全提议
-ipsec proposal PROP1
- esp authentication-algorithm sha2-256
- esp encryption-algorithm aes-128
-
-# IKE 提议
-ike proposal 1
- authentication-method pre-share
- encryption-algorithm aes-cbc-128
- authentication-algorithm sha1
- dh group2
-
-# IKE 对等体
-ike peer PEER1 v2
- pre-shared-key cipher ${p.psk}
- ike-proposal 1
- remote-address ${p.pubB}
-
-# IPsec 策略
-ipsec policy POLICY1 10 isakmp
- security acl 3000
- ike-peer PEER1
- proposal PROP1
-
-interface GigabitEthernet0/0/0
- ip address ${p.netA}.1 24
- undo shutdown
-
-interface GigabitEthernet0/0/1
- ip address ${p.pubA} 30
- undo shutdown
- ipsec policy POLICY1
-
-ip route-static ${p.netB}.0 24 ${p.pubB}
-
-return
-save
-y`
-    }, {
-      name: "R2", model: "AR2220",
-      script:
-`# 站点 B：IPsec 响应方
-system-view
-sysname R2
-undo info-center enable
-
-acl number 3000
- rule 5 permit ip source ${p.netB}.0 0.0.0.255 destination ${p.netA}.0 0.0.0.255
-
-ipsec proposal PROP1
- esp authentication-algorithm sha2-256
- esp encryption-algorithm aes-128
-
-ike proposal 1
- authentication-method pre-share
- encryption-algorithm aes-cbc-128
- authentication-algorithm sha1
- dh group2
-
-ike peer PEER1 v2
- pre-shared-key cipher ${p.psk}
- ike-proposal 1
- remote-address ${p.pubA}
-
-ipsec policy POLICY1 10 isakmp
- security acl 3000
- ike-peer PEER1
- proposal PROP1
-
-interface GigabitEthernet0/0/0
- ip address ${p.netB}.1 24
- undo shutdown
-
-interface GigabitEthernet0/0/1
- ip address ${p.pubB} 30
- undo shutdown
- ipsec policy POLICY1
-
-ip route-static ${p.netA}.0 24 ${p.pubA}
-
-return
-save
-y`
-    }]
-  },
-  {
-    id: "fw-egress",
-    name: "防火墙出口（USG6000V）",
-    tag: "防火墙",
-    desc: "安全区域 + 安全策略 + 源 NAT，内网经防火墙访问外网",
-    params: [
-      { key: "inside", label: "内网网段", value: "192.168.1" },
-      { key: "pubIp", label: "出口公网 IP", value: "200.1.1.1" },
-      { key: "ispGw", label: "运营商网关", value: "200.1.1.2" },
-      { key: "srvIp", label: "内网服务器", value: "192.168.1.100" }
-    ],
-    tips: [
-      "USG6000V 的业务口是 <code>GE1/0/0</code>，不是 AR 那种 GE0/0/0",
-      "接口不加 <code>service-manage ping permit</code>，外部 ping 不通它",
-      "安全策略默认全拒绝，必须显式放行——这是与 AR 最大的区别",
-      "NAT 用 <code>nat-policy</code>，不是 AR 的 <code>nat outbound</code>",
-      "<code>nat server</code> 后面必须先跟映射名称（如 <code>NAT_WEB</code>），直接写 <code>protocol</code> 会报错"
-    ],
-    build: p => [{
-      name: "FW1", model: "USG6000V",
-      script:
-`# USG6000V 出口防火墙
-system-view
-sysname FW1
-
-# 接口地址与管理员访问
-interface GigabitEthernet1/0/0
- ip address ${p.inside}.1 24
- service-manage ping permit
- service-manage https permit
-interface GigabitEthernet1/0/1
- ip address ${p.pubIp} 24
- service-manage ping permit
-
-# 安全区域
-firewall zone trust
- add interface GigabitEthernet1/0/0
-firewall zone untrust
- add interface GigabitEthernet1/0/1
-
-# 安全策略：内网到外网放行
-security-policy
- rule name trust_to_untrust
-  source-zone trust
-  destination-zone untrust
-  source-address ${p.inside}.0 mask 255.255.255.0
-  action permit
-# 服务器映射后，外网访问内网服务器的流量也要放行
- rule name untrust_to_trust
-  source-zone untrust
-  destination-zone trust
-  destination-address ${p.srvIp} mask 255.255.255.255
-  action permit
-
-# 源 NAT（Easy-IP）
-nat-policy
- rule name snat_out
-  source-zone trust
-  destination-zone untrust
-  source-address ${p.inside}.0 mask 255.255.255.0
-  action source-nat easy-ip
-
-# 内网服务器映射到公网 8080
-# 注意：USG6000V 的 nat server 必须带映射名称，不能直接跟 protocol
-nat server NAT_WEB protocol tcp global ${p.pubIp} 8080 inside ${p.srvIp} 80
-
-# 默认路由指向运营商
-ip route-static 0.0.0.0 0.0.0.0 ${p.ispGw}
-
-return
-save
-y`
-    }, {
-      name: "SW1", model: "S5700",
-      script:
-`# 内网接入交换机
-system-view
-sysname SW1
-undo info-center enable
-
-vlan batch 10
-
-interface GigabitEthernet0/0/1
- port link-type access
- port default vlan 10
-
-interface GigabitEthernet0/0/24
- port link-type access
- port default vlan 10
-
-return
-save
-y`
-    }, {
-      name: "ISP1", model: "AR2220",
-      script:
-`# 模拟运营商（无需改动）
-system-view
-sysname ISP1
-undo info-center enable
-
-interface GigabitEthernet0/0/0
- ip address ${p.ispGw} 24
- undo shutdown
-
-interface LoopBack0
- ip address 8.8.8.8 32
-
-return
-save
-y`
-    }]
-  },
-  {
-    id: "fw-hrp",
-    name: "防火墙双机热备（HRP）",
-    tag: "防火墙",
-    desc: "两台 USG6000V 做 HRP 主备 + VRRP 网关冗余",
-    params: [
-      { key: "inside", label: "内网网段", value: "192.168.1" },
-      { key: "pubIp1", label: "FW1 公网 IP", value: "200.1.1.1" },
-      { key: "pubIp2", label: "FW2 公网 IP", value: "200.1.1.2" },
-      { key: "pubVip", label: "公网虚拟 IP", value: "200.1.1.254" },
-      { key: "ispGw", label: "运营商网关", value: "200.1.1.254" }
-    ],
-    tips: [
-      "VRRP 的 <code>active</code> / <code>standby</code> 是防火墙专有关键字，与交换机不同",
-      "<code>hrp interface ... remote</code> 两端要互为对端心跳地址",
-      "备机 HRP 会同步主机配置，不用重复配安全策略和 NAT",
-      "<code>display hrp state</code> 看角色，<code>display hrp configuration check</code> 查配置一致性"
-    ],
-    build: p => [{
-      name: "FW1", model: "USG6000V",
-      script:
-`# FW1：双机热备主设备
-system-view
-sysname FW1
-
-interface GigabitEthernet1/0/0
- ip address ${p.inside}.2 24
- service-manage ping permit
-interface GigabitEthernet1/0/1
- ip address ${p.pubIp1} 24
- service-manage ping permit
-interface GigabitEthernet1/0/2
- ip address 10.0.0.1 24
-
-firewall zone trust
- add interface GigabitEthernet1/0/0
-firewall zone untrust
- add interface GigabitEthernet1/0/1
-firewall zone dmz
- add interface GigabitEthernet1/0/2
-
-interface GigabitEthernet1/0/0
- vrrp vrid 1 virtual-ip ${p.inside}.1 active
- vrrp vrid 1 priority 120
-interface GigabitEthernet1/0/1
- vrrp vrid 2 virtual-ip ${p.pubVip} active
- vrrp vrid 2 priority 120
-
-hrp interface GigabitEthernet1/0/2 remote 10.0.0.2
-hrp enable
-hrp track interface GigabitEthernet1/0/0
-
-security-policy
- rule name trust_to_untrust
-  source-zone trust
-  destination-zone untrust
-  action permit
-
-nat-policy
- rule name snat_out
-  source-zone trust
-  destination-zone untrust
-  action source-nat easy-ip
-
-ip route-static 0.0.0.0 0.0.0.0 ${p.ispGw}
-
-return
-save
-y`
-    }, {
-      name: "FW2", model: "USG6000V",
-      script:
-`# FW2：双机热备备设备（HRP 会同步主机业务配置）
-system-view
-sysname FW2
-
-interface GigabitEthernet1/0/0
- ip address ${p.inside}.3 24
- service-manage ping permit
-interface GigabitEthernet1/0/1
- ip address ${p.pubIp2} 24
- service-manage ping permit
-interface GigabitEthernet1/0/2
- ip address 10.0.0.2 24
-
-firewall zone trust
- add interface GigabitEthernet1/0/0
-firewall zone untrust
- add interface GigabitEthernet1/0/1
-firewall zone dmz
- add interface GigabitEthernet1/0/2
-
-interface GigabitEthernet1/0/0
- vrrp vrid 1 virtual-ip ${p.inside}.1 standby
- vrrp vrid 1 priority 100
-interface GigabitEthernet1/0/1
- vrrp vrid 2 virtual-ip ${p.pubVip} standby
- vrrp vrid 2 priority 100
-
-hrp interface GigabitEthernet1/0/2 remote 10.0.0.1
-hrp enable
-hrp standby-device
-
-return
-save
-y`
-    }, {
-      name: "SW1", model: "S5700",
-      script:
-`# 内网交换机
-system-view
-sysname SW1
-undo info-center enable
-
-vlan batch 10
-
-interface GigabitEthernet0/0/1
- port link-type access
- port default vlan 10
-interface GigabitEthernet0/0/23
- port link-type access
- port default vlan 10
-interface GigabitEthernet0/0/24
- port link-type access
- port default vlan 10
-
-return
-save
-y`
-    }, {
-      name: "SW2", model: "S5700",
-      script:
-`# 外网交换机
-system-view
-sysname SW2
-undo info-center enable
-
-vlan batch 20
-
-interface GigabitEthernet0/0/1
- port link-type access
- port default vlan 20
-interface GigabitEthernet0/0/2
- port link-type access
- port default vlan 20
-interface GigabitEthernet0/0/24
- port link-type access
- port default vlan 20
-
-return
-save
-y`
-    }, {
-      name: "ISP1", model: "AR2220",
-      script:
-`# 模拟运营商
-system-view
-sysname ISP1
-undo info-center enable
-
-interface GigabitEthernet0/0/0
- ip address ${p.ispGw} 24
- undo shutdown
-interface LoopBack0
- ip address 8.8.8.8 32
-
-return
-save
-y`
-    }]
-  },
-  {
-    id: "usg5500",
-    name: "防火墙出口（USG5500）",
-    tag: "防火墙",
-    desc: "老一代防火墙：区域 + 包过滤 + NAT，命令体系与 NGFW 不同",
-    params: [
-      { key: "inside", label: "内网网段", value: "192.168.1" },
-      { key: "pubIp", label: "出口公网 IP", value: "200.1.1.1" },
-      { key: "ispGw", label: "运营商网关", value: "200.1.1.2" }
-    ],
-    tips: [
-      "eNSP 1.3 已把 USG5500 标为「只做保留、不再维护」，新实验优先用 USG6000V",
-      "<code>GE0/0/0</code> 是它的管理口（默认 192.168.0.1），业务口从 <code>GE0/0/1</code> 起",
-      "它用 <code>firewall packet-filter</code> / <code>policy interzone</code> 做包过滤，没有 <code>security-policy</code>",
-      "<code>interzone trust untrust direction outbound</code> 表示 trust → untrust，方向写反策略不生效",
-      "NAT 同为 <code>nat-policy</code> 体系"
-    ],
-    build: p => [{
-      name: "FW1", model: "USG5500",
-      script:
-`# USG5500：区域 + 包过滤 + 源 NAT
-system-view
-sysname FW1
-
-interface GigabitEthernet0/0/0
- ip address ${p.inside}.1 24
-interface GigabitEthernet0/0/1
- ip address ${p.pubIp} 24
-
-firewall zone trust
- add interface GigabitEthernet0/0/0
-firewall zone untrust
- add interface GigabitEthernet0/0/1
-
-# 域间包过滤：放行 trust -> untrust
-# USG5500 没有 security-policy，用 interzone 方向的默认动作
-# 要精细化控制可改成：policy interzone trust untrust outbound / policy 0 / action permit
-firewall packet-filter default permit interzone trust untrust direction outbound
-
-# 源 NAT
-nat-policy
- rule name snat_out
-  source-zone trust
-  destination-zone untrust
-  action source-nat easy-ip
-
-ip route-static 0.0.0.0 0.0.0.0 ${p.ispGw}
-
-return
-save
-y`
-    }, {
-      name: "SW1", model: "S5700",
-      script:
-`# 内网接入交换机
-system-view
-sysname SW1
-undo info-center enable
-
-vlan batch 10
-
-interface GigabitEthernet0/0/1
- port link-type access
- port default vlan 10
-interface GigabitEthernet0/0/24
- port link-type access
- port default vlan 10
-
-return
-save
-y`
-    }, {
-      name: "ISP1", model: "AR2220",
-      script:
-`# 模拟运营商
-system-view
-sysname ISP1
-undo info-center enable
-
-interface GigabitEthernet0/0/0
- ip address ${p.ispGw} 24
- undo shutdown
-interface LoopBack0
- ip address 8.8.8.8 32
-
-return
-save
-y`
-    }]
-  },
-  {
-    id: "wlan",
-    name: "WLAN 无线组网（AC+AP）",
-    tag: "无线",
-    desc: "AC6605 旁挂，AP 免认证上线，下发 SSID 与业务 VLAN",
-    params: [
-      { key: "apNet", label: "AP 管理网段", value: "192.168.100" },
-      { key: "userNet", label: "业务网段", value: "192.168.101" },
-      { key: "ssid", label: "SSID 名称", value: "Employee-WiFi" },
-      { key: "psk", label: "Wi-Fi 密码", value: "Huawei@123" }
-    ],
-    tips: [
-      "AP 靠 DHCP 的 <code>option 43</code> 找到 AC，漏了这条 AP 永远不上线",
-      "<code>capwap source interface</code> 必须指定，否则 AC 不响应 CAPWAP 请求",
-      "AP 上联口要 <code>port trunk pvid vlan 100</code>，管理 VLAN 打 untagged",
-      "<code>display ap all</code> 看 AP 状态，<code>display vap ssid</code> 看业务下发"
-    ],
-    build: p => [{
-      name: "AC1", model: "AC6605",
-      script:
-`# AC6605：CAPWAP + SSID + VAP
-system-view
-sysname AC1
-undo info-center enable
-
-vlan batch 100 101
-
-dhcp enable
-
-# AP 管理地址池，option 43 指向 AC
-ip pool ap
- network ${p.apNet}.0 mask 255.255.255.0
- gateway-list ${p.apNet}.1
- option 43 sub-option 2 ip-address ${p.apNet}.1
-
-# 业务地址池
-ip pool user
- network ${p.userNet}.0 mask 255.255.255.0
- gateway-list ${p.userNet}.1
- dns-list 114.114.114.114
-
-interface Vlanif100
- ip address ${p.apNet}.1 24
- dhcp select global
-interface Vlanif101
- ip address ${p.userNet}.1 24
- dhcp select global
-
-interface GigabitEthernet0/0/1
- port link-type trunk
- port trunk allow-pass vlan 100 101
-
-# CAPWAP 源接口
-capwap source interface Vlanif100
-
-wlan
- ap auth-mode no-auth
-
- regulatory-domain-profile name cn
-  country-code cn
-
- ssid-profile name emp
-  ssid ${p.ssid}
-
- security-profile name wpa2
-  security wpa-wpa2 psk pass-phrase ${p.psk} aes
-
- vap-profile name vap-emp
-  ssid-profile emp
-  security-profile wpa2
-  service-vlan vlan-id 101
-
- ap-group name default
-  regulatory-domain-profile cn
-  vap-profile vap-emp wlan 1 radio all
-
-return
-save
-y`
-    }, {
-      name: "SW1", model: "S5700",
-      script:
-`# 接入交换机：AC 与 AP 之间的透传
-system-view
-sysname SW1
-undo info-center enable
-
-vlan batch 100 101
-
-interface GigabitEthernet0/0/1
- port link-type trunk
- port trunk allow-pass vlan 100 101
-
-interface GigabitEthernet0/0/2
- port link-type trunk
- port trunk pvid vlan 100
- port trunk allow-pass vlan 100
-
-interface GigabitEthernet0/0/3
- port link-type trunk
- port trunk pvid vlan 100
- port trunk allow-pass vlan 100
-
-interface GigabitEthernet0/0/4
- port link-type access
- port default vlan 101
-
-return
-save
-y`
-    }]
-  }
-];
-
-/* ============================================================
-   各场景的 eNSP 拓扑结构
-   devs : [名称, 型号, x, y, PC选项{ip,mask,gw}]
-   links: [设备A, A端口, 设备B, B端口]
-   tips : [x, y, 画布文字]
-   ============================================================ */
-const TOPO_MAP = {
-  "vlan-l3": p => ({
-    devs: [
-      ["SW1", "S5700", 340, 230],
-      ["PC1", "PC", 160, 90, { ip: p.net + "." + p.vlanA + ".10", mask: "255.255.255.0", gw: p.net + "." + p.vlanA + ".1" }],
-      ["PC2", "PC", 520, 90, { ip: p.net + "." + p.vlanB + ".10", mask: "255.255.255.0", gw: p.net + "." + p.vlanB + ".1" }]
-    ],
-    links: [
-      ["SW1", "GE0/0/1", "PC1", "E0/0/1"],
-      ["SW1", "GE0/0/2", "PC2", "E0/0/1"]
-    ],
-    tips: [[230, 310, "Vlanif" + p.vlanA + " " + p.net + "." + p.vlanA + ".1 / Vlanif" + p.vlanB + " " + p.net + "." + p.vlanB + ".1"]]
-  }),
-
-  "single-arm": p => ({
-    devs: [
-      ["R1", "AR2220", 150, 230],
-      ["SW1", "S5700", 370, 230],
-      ["PC1", "PC", 560, 110, { ip: p.net + "." + p.vlanA + ".10", mask: "255.255.255.0", gw: p.net + "." + p.vlanA + ".1" }],
-      ["PC2", "PC", 560, 350, { ip: p.net + "." + p.vlanB + ".10", mask: "255.255.255.0", gw: p.net + "." + p.vlanB + ".1" }]
-    ],
-    links: [
-      ["R1", "GE0/0/0", "SW1", "GE0/0/24"],
-      ["SW1", "GE0/0/1", "PC1", "E0/0/1"],
-      ["SW1", "GE0/0/2", "PC2", "E0/0/1"]
-    ],
-    tips: [[60, 330, "GE0/0/0." + p.vlanA + " / ." + p.vlanB]]
-  }),
-
-  "static-route": p => ({
-    devs: [
-      ["R1", "AR2220", 210, 200],
-      ["R2", "AR2220", 470, 200],
-      ["PC1", "PC", 80, 350, { ip: p.netA + ".10", mask: "255.255.255.0", gw: p.netA + ".1" }],
-      ["PC2", "PC", 620, 350, { ip: p.netB + ".10", mask: "255.255.255.0", gw: p.netB + ".1" }]
-    ],
-    links: [
-      ["R1", "GE0/0/0", "R2", "GE0/0/0"],
-      ["R1", "GE0/0/1", "PC1", "E0/0/1"],
-      ["R2", "GE0/0/1", "PC2", "E0/0/1"]
-    ],
-    tips: [[250, 250, "互联 " + p.link + ".0/30"]]
-  }),
-
-  "ospf-single": () => ({
-    devs: [
-      ["R1", "AR2220", 150, 200],
-      ["R2", "AR2220", 350, 200],
-      ["R3", "AR2220", 550, 200]
-    ],
-    links: [
-      ["R1", "GE0/0/0", "R2", "GE0/0/0"],
-      ["R2", "GE0/0/1", "R3", "GE0/0/0"]
-    ],
-    tips: [[100, 270, "area 0 全网"], [300, 270, "area 0"]]
-  }),
-
-  "ospf-multi": () => ({
-    devs: [
-      ["R1", "AR2220", 140, 110],
-      ["R2", "AR2220", 340, 110],
-      ["R3", "AR2220", 340, 330],
-      ["R4", "AR2220", 560, 330]
-    ],
-    links: [
-      ["R1", "GE0/0/0", "R2", "GE0/0/0"],
-      ["R2", "GE0/0/1", "R3", "GE0/0/0"],
-      ["R3", "GE0/0/1", "R4", "GE0/0/0"]
-    ],
-    tips: [[90, 180, "area 0"], [290, 180, "ABR 0+1"], [290, 400, "area 1"], [510, 400, "ABR 1+2"]]
-  }),
-
-  "nat-out": p => ({
-    devs: [
-      ["R1", "AR2220", 380, 200],
-      ["SW1", "S5700", 180, 200],
-      ["PC1", "PC", 80, 350, { ip: p.inside + ".10", mask: "255.255.255.0", gw: p.inside + ".1" }],
-      ["ISP1", "AR2220", 600, 200]
-    ],
-    links: [
-      ["SW1", "GE0/0/24", "R1", "GE0/0/0"],
-      ["SW1", "GE0/0/1", "PC1", "E0/0/1"],
-      ["R1", "GE0/0/1", "ISP1", "GE0/0/0"]
-    ],
-    tips: [[530, 250, "ISP " + p.ispGw], [60, 260, "内网 " + p.inside + ".0/24"]]
-  }),
-
-  "vrrp": p => ({
-    devs: [
-      ["SW1", "S5700", 240, 230],
-      ["SW2", "S5700", 500, 230],
-      ["PC1", "PC", 240, 80, { ip: p.net + ".10", mask: "255.255.255.0", gw: p.vip }],
-      ["PC2", "PC", 500, 80, { ip: p.net + ".11", mask: "255.255.255.0", gw: p.vip }]
-    ],
-    links: [
-      ["SW1", "GE0/0/1", "PC1", "E0/0/1"],
-      ["SW2", "GE0/0/1", "PC2", "E0/0/1"],
-      ["SW1", "GE0/0/24", "SW2", "GE0/0/24"]
-    ],
-    tips: [[190, 320, "Master " + p.net + ".2 / VIP " + p.vip], [450, 320, "Backup " + p.net + ".3"]]
-  }),
-
-  "lacp-stp": p => ({
-    devs: [
-      ["SW1", "S5700", 240, 210],
-      ["SW2", "S5700", 520, 210],
-      ["PC1", "PC", 240, 380, { gw: "" }],
-      ["PC2", "PC", 520, 380, { gw: "" }]
-    ],
-    links: [
-      ["SW1", "GE0/0/23", "SW2", "GE0/0/23"],
-      ["SW1", "GE0/0/24", "SW2", "GE0/0/24"],
-      ["SW1", "GE0/0/1", "PC1", "E0/0/1"],
-      ["SW2", "GE0/0/1", "PC2", "E0/0/1"]
-    ],
-    tips: [[300, 280, "Eth-Trunk 1 双链路"], [180, 450, "VLAN " + p.vlans]]
-  }),
-
-  "ipsec": p => ({
-    devs: [
-      ["R1", "AR2220", 210, 200],
-      ["R2", "AR2220", 500, 200],
-      ["PC1", "PC", 80, 350, { ip: p.netA + ".10", mask: "255.255.255.0", gw: p.netA + ".1" }],
-      ["PC2", "PC", 640, 350, { ip: p.netB + ".10", mask: "255.255.255.0", gw: p.netB + ".1" }]
-    ],
-    links: [
-      ["R1", "GE0/0/1", "R2", "GE0/0/1"],
-      ["R1", "GE0/0/0", "PC1", "E0/0/1"],
-      ["R2", "GE0/0/0", "PC2", "E0/0/1"]
-    ],
-    tips: [[240, 250, "公网 " + p.pubA + " <-> " + p.pubB]]
-  }),
-
-  "fw-egress": p => ({
-    devs: [
-      ["FW1", "USG6000V", 400, 200],
-      ["SW1", "S5700", 200, 200],
-      ["PC1", "PC", 90, 350, { ip: p.inside + ".10", mask: "255.255.255.0", gw: p.inside + ".1" }],
-      ["ISP1", "AR2220", 610, 200]
-    ],
-    links: [
-      ["SW1", "GE0/0/24", "FW1", "GE1/0/0"],
-      ["SW1", "GE0/0/1", "PC1", "E0/0/1"],
-      ["FW1", "GE1/0/1", "ISP1", "GE0/0/0"]
-    ],
-    tips: [[330, 270, "GE1/0/0 trust"], [540, 270, "GE1/0/1 untrust " + p.pubIp]]
-  }),
-
-  "fw-hrp": p => ({
-    devs: [
-      ["SW1", "S5700", 60, 270],
-      ["FW1", "USG6000V", 270, 130],
-      ["FW2", "USG6000V", 270, 410],
-      ["SW2", "S5700", 500, 270],
-      ["ISP1", "AR2220", 690, 270]
-    ],
-    links: [
-      ["FW1", "GE1/0/0", "SW1", "GE0/0/24"],
-      ["FW2", "GE1/0/0", "SW1", "GE0/0/23"],
-      ["FW1", "GE1/0/1", "SW2", "GE0/0/1"],
-      ["FW2", "GE1/0/1", "SW2", "GE0/0/2"],
-      ["FW1", "GE1/0/2", "FW2", "GE1/0/2"],
-      ["SW2", "GE0/0/24", "ISP1", "GE0/0/0"]
-    ],
-    tips: [[300, 265, "心跳 10.0.0.0/24"], [20, 350, "trust"], [480, 350, "untrust"]]
-  }),
-
-  "usg5500": p => ({
-    devs: [
-      ["FW1", "USG5500", 400, 200],
-      ["SW1", "S5700", 200, 200],
-      ["PC1", "PC", 90, 350, { ip: p.inside + ".10", mask: "255.255.255.0", gw: p.inside + ".1" }],
-      ["ISP1", "AR2220", 610, 200]
-    ],
-    links: [
-      ["SW1", "GE0/0/24", "FW1", "GE0/0/0"],
-      ["SW1", "GE0/0/1", "PC1", "E0/0/1"],
-      ["FW1", "GE0/0/1", "ISP1", "GE0/0/0"]
-    ],
-    tips: [[330, 270, "GE0/0/0 trust"], [540, 270, "GE0/0/1 untrust " + p.pubIp]]
-  }),
-
-  "wlan": p => ({
-    devs: [
-      ["AC1", "AC6605", 180, 230],
-      ["SW1", "S5700", 420, 230],
-      ["AP1", "AP4030", 630, 110],
-      ["AP2", "AP4030", 630, 350],
-      ["PC1", "PC", 420, 400, { gw: "" }]
-    ],
-    links: [
-      ["AC1", "GE0/0/1", "SW1", "GE0/0/1"],
-      ["SW1", "GE0/0/2", "AP1", "GE0/0/0"],
-      ["SW1", "GE0/0/3", "AP2", "GE0/0/0"],
-      ["SW1", "GE0/0/4", "PC1", "E0/0/1"]
-    ],
-    tips: [[100, 310, "CAPWAP 源 Vlanif100"], [600, 250, "AP 免认证上线"], [360, 460, "SSID " + p.ssid]]
-  })
-};
-
-/* ============================================================
    eNSP 拓扑文件（.topo）生成
    格式依据本机 eNSP 原生保存的 .topo 样本反推
    ============================================================ */
@@ -2493,8 +1020,25 @@ function vrpLint(script, model) {
   const aclRefs = [];           // 引用 ACL 的命令 {num, line}
   const aclNameRefs = [];       // 引用命名 ACL 的命令 {name, raw, line}
   let saved = false;
+  let inConsole = false;        // 是否在 user-interface console 0 视图
+  let hrpEnableLine = 0;        // USG6000V 的 hrp enable 所在行
+  const fwPolicies = [];        // USG6000V security-policy / nat-policy 所在行
+  const fwStaticRoutes = [];    // USG6000V ip route-static 行（HRP 不同步）
+  // USG6000V 的 GE0/0/0 是带外管理口，出厂绑在 vpn-instance default 上
+  let fwMgmt = null;
+  const flushFwMgmt = () => {
+    if (!fwMgmt) return;
+    if (fwMgmt.ipLine) {
+      if (!fwMgmt.unbound) {
+        add(fwMgmt.line, "error", "USG6000V 的 GigabitEthernet0/0/0 是带外管理口，出厂绑定 vpn-instance default，直连 / 默认路由不进 Public 路由表；要当业务口用，先在接口里写 undo ip binding vpn-instance default 再重新配 IP");
+      } else if (fwMgmt.unboundLine > fwMgmt.ipLine) {
+        add(fwMgmt.line, "warning", "undo ip binding vpn-instance default 会清空该接口的 IPv4 配置，应放在 ip address 之前");
+      }
+    }
+    fwMgmt = null;
+  };
 
-  const VIEW_IF = new RegExp("^interface\\s+(" + VRP_IF_TYPES + ")(\\S*)", "i");
+  const VIEW_IF = new RegExp("^interface\\s+(" + VRP_IF_TYPES + ")\\s*(\\S*)", "i");
 
   lines.forEach((raw, i) => {
     const ln = i + 1;
@@ -2503,11 +1047,17 @@ function vrpLint(script, model) {
     const indented = /^[ \t]/.test(raw);
 
     // 顶层命令意味着离开上一个视图
-    if (!indented) { ifName = ""; ifKind = ""; }
+    if (!indented) {
+      flushFwMgmt();
+      ifName = ""; ifKind = "";
+      inConsole = /^user-interface\s+console\s+0\b/i.test(t);
+    }
 
-    /* --- 1. 接口名中间有空格 --- */
+    /* --- 1. 接口名中间有空格 ---
+       AR / 交换机上 `interface Vlanif 10` 必然报错；USG6000V 实测接受
+       `interface LoopBack 0`、`hrp interface GigabitEthernet 1/0/2 remote …` 这类写法，不误报 */
     const sp = t.match(new RegExp("^(interface|trunkport|add\\s+interface|hrp\\s+interface|hrp\\s+track\\s+interface|capwap\\s+source\\s+interface)\\s+(" + VRP_IF_TYPES + ")\\s+(?=\\d)", "i"));
-    if (sp) {
+    if (sp && mdl !== "USG6000V") {
       add(ln, "error", "接口名中间不能有空格：应写成 " + sp[2] + t.slice(t.indexOf(sp[2]) + sp[2].length).trim());
     }
 
@@ -2594,6 +1144,24 @@ function vrpLint(script, model) {
     const mNameRef = t.match(/^(?:traffic-filter\b.*\bacl|if-match\s+acl)\s+name\s+(\S+)/i);
     if (mNameRef) aclNameRefs.push({ name: mNameRef[1].toLowerCase(), raw: mNameRef[1], line: ln });
 
+    /* --- 3.7 实机踩坑规则（来自「网络规划与设计大作业」实机排障） ---
+       AR console 配 aaa 会把 Console 锁死；USG6000V 管理员账号是 manager-user admin；
+       manager-user 的改密命令不能整行下发；HRP 只同步启用之后带 (+B) 的命令、不同步静态路由 */
+    if (inConsole && /^authentication-mode\s+aaa\b/i.test(t) && /^AR/i.test(mdl)) {
+      add(ln, "error", "AR 的 Console（user-interface console 0）不要配 authentication-mode aaa：eNSP 上会报 Local authentication is rejected 把 Console 锁死；Console 用 authentication-mode none 或 undo authentication-mode，SSH / AAA 放到 VTY");
+    }
+    if (mdl === "USG6000V" && /^local-user\b/i.test(t)) {
+      add(ln, "error", "USG6000V 的管理员账号是 manager-user admin，不是 local-user（这条会报 Unrecognized command）");
+    }
+    if (mdl === "USG6000V" && /^manager-user\s+\S+\s+password\b/i.test(t)) {
+      add(ln, "error", "manager-user 的 password 命令要进视图后单独写（manager-user admin → password cipher …）；整行下发会报 Too many parameters，改密时还会要求输入旧密码，不要在自动下发的脚本里改管理员口令");
+    }
+    if (mdl === "USG6000V") {
+      if (/^hrp\s+enable\b/i.test(t)) hrpEnableLine = ln;
+      if (/^(?:security-policy|nat-policy)\b/i.test(t)) fwPolicies.push(ln);
+      if (/^ip\s+route-static\b/i.test(t)) fwStaticRoutes.push(ln);
+    }
+
     /* --- 4. 进入接口视图：记录类型、检查端口号 --- */
     const mIf = indented ? null : t.match(VIEW_IF);
     if (mIf) {
@@ -2606,14 +1174,39 @@ function vrpLint(script, model) {
       else if (/^(GigabitEthernet|XGigabitEthernet|Ethernet)/i.test(nm)) ifKind = "phys";
       else { ifName = ""; ifKind = ""; }
 
+      if (mdl === "USG6000V" && nm === "GigabitEthernet0/0/0") {
+        fwMgmt = { line: ln, unbound: false, ipLine: 0, unboundLine: 0 };
+      }
+
       if (ifKind === "phys" && swProf) {
         const nums = nm.replace(/^[A-Za-z-]+/, "").split("/").map(Number);
         const last = nums[nums.length - 1];
-        const hi = swProf.first + swProf.count - 1;
-        if (nums.some(isNaN) || last < swProf.first || last > hi) {
-          add(ln, "error", mdl + " 只有 " + swProf.first + "~" + hi + " 号端口，" + nm + " 不存在");
+        const spec = PORT_SPEC[mdl] || PORT_SPEC.PC;
+        if (Array.isArray(spec.ports)) {
+          // 混合端口的机型（S3700：22 个 Ethernet + 2 个 GE；USG6000V：GE0/0/0 + GE1/0/0~6）
+          const short = /^GigabitEthernet/i.test(nm) ? nm.replace(/^GigabitEthernet/i, "GE")
+            : /^Ethernet/i.test(nm) ? nm.replace(/^Ethernet/i, "E") : nm;
+          if (!spec.ports.includes(short)) {
+            add(ln, "error", mdl === "S3700"
+              ? "S3700 只有 Ethernet0/0/1~22（22 个百兆）和 GigabitEthernet0/0/1~2（2 个千兆），" + nm + " 不存在"
+              : mdl + " 没有端口 " + nm);
+          }
+        } else {
+          const hi = swProf.first + swProf.count - 1;
+          if (nums.some(isNaN) || last < swProf.first || last > hi) {
+            add(ln, "error", mdl + " 只有 " + swProf.first + "~" + hi + " 号端口，" + nm + " 不存在");
+          }
         }
       }
+    }
+
+    /* --- 4.5 USG6000V GE0/0/0 带外管理口：检查 vpn-instance 解绑与 IP 顺序 --- */
+    if (fwMgmt && indented) {
+      if (/^undo\s+ip\s+binding\s+vpn-instance\s+default\b/i.test(t)) {
+        fwMgmt.unbound = true;
+        if (!fwMgmt.unboundLine) fwMgmt.unboundLine = ln;
+      }
+      if (/^ip\s+address\b/i.test(t)) fwMgmt.ipLine = ln;
     }
 
     /* --- 5. 交换机物理口不能配 IP --- */
@@ -2695,6 +1288,19 @@ function vrpLint(script, model) {
     }
   });
 
+  flushFwMgmt();
+
+  // USG6000V HRP：只实时同步启用之后带 (+B) 的命令；静态路由、启用前的策略都不会自动到备机
+  if (hrpEnableLine) {
+    const before = fwPolicies.filter(x => x < hrpEnableLine);
+    if (before.length) {
+      add(hrpEnableLine, "warning", "hrp enable 之前的 " + before.length + " 处 security-policy / nat-policy 不会自动同步到备机：HRP 只同步启用后带 (+B) 的命令，请在 HRP 建立后在主机重放这些策略，或两台分别下发");
+    }
+    if (fwStaticRoutes.length) {
+      add(hrpEnableLine, "warning", "HRP 不同步静态路由：本配置里的 " + fwStaticRoutes.length + " 条 ip route-static 需要两台防火墙都配（或单独下发到备机）");
+    }
+  }
+
   if (!saved) add(lines.length, "warning", "脚本末尾没有 save，重启后配置会丢");
 
   issues.sort((a, b) => a.line - b.line);
@@ -2718,6 +1324,13 @@ function portIndex(model, port) {
     if (!m) return 1;
     return (+m[1] === 0) ? 0 : (+m[3] + 1);
   }
+  if (model === "S3700") {
+    // 索引 0~21 = Ethernet0/0/1~22，22/23 = GigabitEthernet0/0/1~2
+    const m = String(port).match(/(\d+)$/);
+    const n = m ? +m[1] : 1;
+    if (/^E(\d|thernet)/i.test(String(port))) return Math.max(0, Math.min(21, n - 1));
+    return 22 + Math.max(0, Math.min(1, n - 1));
+  }
   const m = String(port).match(/(\d+)$/);
   const n = m ? +m[1] : prof.first;
   return Math.max(0, Math.min(prof.count - 1, n - prof.first));
@@ -2735,6 +1348,10 @@ function portFromIndex(model, idx) {
     // 索引 0 是 GE0/0/0，之后 GE1/0/0 起依次 +1
     if (i === 0) return "GE0/0/0";
     return "GE1/0/" + (i - 1);
+  }
+  if (model === "S3700") {
+    if (i <= 21) return "E0/0/" + (i + 1);
+    return "GE0/0/" + Math.min(2, i - 21);
   }
   return spec.prefix + (spec.first + i);
 }
@@ -3056,6 +1673,163 @@ function importTopo(text, fileName) {
   return true;
 }
 
+/* ---------- 读取 .cfg：把一份 VRP 配置还原成画布设备 ---------- */
+
+// 根据配置内容猜型号（eNSP 保存的 vrpcfg.cfg 文本里没有型号信息）
+function detectCfgModel(text, name) {
+  const t = String(text || "");
+  if (/^\s*security-policy\b/m.test(t) || /^\s*hrp\s+(?:interface|track)\b/m.test(t)) return "USG6000V";
+  if (/^\s*(?:firewall\s+packet-filter|policy\s+interzone)\b/m.test(t)) return "USG5500";
+  if (/^\s*(?:capwap\s+source|ap\s+auth-mode|vap-profile|ap-group)\b/m.test(t)) return "AC6605";
+  if (/^\s*(?:vlan\s+batch|port\s+link-type|port\s+default\s+vlan|port\s+trunk|stp\s+(?:mode|region-configuration))\b/m.test(t)) {
+    // S3700 是 22 个 Ethernet 百兆口 + 2 个 GE 千兆口；配置里出现 Ethernet0/0/x 才算 S3700（设备名不可靠，S3 也可能是 S5700）
+    const hasFe = /^\s*(?:interface\s+Ethernet0\/0\/|port-group\s+group-member\s+Ethernet0\/0\/)/im.test(t) ||
+      /^\s*port\s+default\s+vlan\b/m.test(t) && /(?:^|[^A-Za-z])Ethernet0\/0\/\d+/im.test(t);
+    return hasFe ? "S3700" : "S5700";
+  }
+  return "AR2220";
+}
+
+// 解析 .cfg 文本：eNSP display current-configuration 存档（[Vxxx] 开头 + 顶层命令带一个前导空格 + # 分节）
+// 和手写脚本片段（system-view / sysname …）两种格式都认。返回 { name, model, config, dump, from }
+function parseCfgText(raw, fileName) {
+  const src = String(raw == null ? "" : raw).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  if (!src.trim()) throw new Error("文件是空的");
+  const lines = src.split("\n");
+
+  const firstLine = (lines.find(l => l.trim()) || "").trim();
+  const banner = /^\[[A-Za-z0-9_.-]+\]$/.test(firstLine);   // [V200R003C00] 之类的版本行
+  const noCol0 = !lines.some(l => /^(sysname|system-view|interface\s|vlan\s+batch|acl\s+number|return)\b/.test(l));
+  const hasIndentedTop = lines.some(l => /^ (sysname|interface\s|vlan\s+batch|acl\s+number|return)\b/.test(l));
+  const dump = banner || (noCol0 && hasIndentedTop);
+
+  let out = lines.slice();
+  if (banner) out = out.slice(out.findIndex(l => l.trim()) + 1);   // 去掉版本行
+  if (dump) out = out.map(l => (l.startsWith(" ") ? l.slice(1) : l));   // 去掉存档格式多出来的一层前导空格
+  out = out.map(l => l.replace(/[ \t]+$/, ""));
+  while (out.length && !out[0].trim()) out.shift();
+  while (out.length && !out[out.length - 1].trim()) out.pop();
+  if (!out.length) throw new Error("文件里没有配置内容");
+
+  const text = out.join("\n");
+  const vrpish = /^\s*(system-view|sysname|interface\s+\S+|vlan\s+(?:batch|\d+)\b|acl\s+(?:number|name)\b|ip\s+(?:address|route-static|pool)\b|ospf\b|rip\b|bgp\b|firewall\s+|security-policy\b|nat\s+|nat-policy\b|port\s+(?:link-type|default\s+vlan|trunk)|stp\s+|user-interface\b|aaa\b|dhcp\s+enable|wlan\b|capwap\s+|ap\s+auth-mode\b|ike\s+|ipsec\s+|vrrp\s+)/im.test(text);
+  if (!vrpish) throw new Error("没识别到华为 VRP 配置命令（sysname / interface / vlan batch 等），确认选的是 .cfg 配置文件");
+
+  const mName = text.match(/^\s*sysname\s+(\S+)/im) || text.match(/^\s*hostname\s+(\S+)/im);
+  const base = String(fileName || "").replace(/^.*[\\/]/, "").replace(/\.[^.]+$/, "").trim();
+  const rawName = mName ? mName[1] : (/^(vrpcfg|startup|config)$/i.test(base) ? "" : base);
+  let name = String(rawName || "").replace(/[^\w-]/g, "");
+  const model = detectCfgModel(text, name);
+  if (!name) name = model;
+
+  // 配置片段和 display 存档都没有 system-view，直接执行会停在 <Huawei> 用户视图，这里补上
+  const firstCmd = (out.find(l => l.trim() && !/^\s*#/.test(l)) || "").trim();
+  if (!/^system-view\b/i.test(firstCmd)) out.unshift("system-view");
+
+  return { name, model, config: out.join("\n"), dump, from: base };
+}
+
+// 解析 .zip（eNSP 设备目录里的 vrpcfg.zip）：从中央目录找 vrpcfg.cfg 并解压成文本
+async function readCfgZipText(buf) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("不是有效的 zip 文件");
+  const total = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const entries = [];
+  for (let k = 0; k < total && off + 46 <= u8.length; k++) {
+    if (dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true);
+    const compSize = dv.getUint32(off + 20, true);
+    const nameLen = dv.getUint16(off + 28, true);
+    const extraLen = dv.getUint16(off + 30, true);
+    const cmtLen = dv.getUint16(off + 32, true);
+    const lho = dv.getUint32(off + 42, true);
+    const nm = new TextDecoder().decode(u8.subarray(off + 46, off + 46 + nameLen));
+    entries.push({ name: nm, method, compSize, lho });
+    off += 46 + nameLen + extraLen + cmtLen;
+  }
+  const pick = entries.find(e => /(^|\/)vrpcfg\.cfg$/i.test(e.name)) ||
+    entries.find(e => /\.cfg$/i.test(e.name)) ||
+    entries.find(e => !/\/$/.test(e.name));
+  if (!pick) throw new Error("zip 里没有可读取的文件");
+  if (dv.getUint32(pick.lho, true) !== 0x04034b50) throw new Error("zip 文件头损坏");
+  const lnLen = dv.getUint16(pick.lho + 26, true);
+  const leLen = dv.getUint16(pick.lho + 28, true);
+  const start = pick.lho + 30 + lnLen + leLen;
+  let data = u8.subarray(start, start + pick.compSize);
+  if (pick.method === 8) data = await inflateRawBytes(data);
+  else if (pick.method !== 0) throw new Error("不支持的 zip 压缩方式（" + pick.method + "）");
+  let text;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(data); }
+  catch (e) { text = new TextDecoder("gbk").decode(data); }
+  return text.replace(/^\uFEFF/, "");
+}
+
+// 把解析好的 cfg 挂到画布上已打开的拓扑设备（按 sysname / 设备名匹配；不新建设备）
+function applyCfgToNodes(items) {
+  const matched = [], missing = [];
+  (items || []).forEach(it => {
+    const want = String(it.name || "").trim().toLowerCase();
+    if (!want) { missing.push(it); return; }
+    const slim = want.replace(/\s+/g, "");
+    const n = bld.nodes.find(x => String(x.name || "").trim().toLowerCase() === want) ||
+      bld.nodes.find(x => String(x.name || "").replace(/\s+/g, "").toLowerCase() === slim);
+    if (!n) { missing.push(it); return; }
+    n.aiConfig = it.config;
+    matched.push({ node: n, cfg: it });
+  });
+  if (matched.length) {
+    const last = matched[matched.length - 1].node;
+    bld.sel = last.id;
+    bldRender();
+    bldSave();
+  }
+  return { matched, missing };
+}
+
+// 读取用户选的 .cfg / .txt / vrpcfg.zip 文件（支持一次多选），匹配到已打开拓扑里的同名设备
+async function readCfgFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  const items = [], failed = [];
+  for (const f of files) {
+    try {
+      const text = /\.zip$/i.test(f.name)
+        ? await readCfgZipText(await f.arrayBuffer())
+        : await readTopoFile(f);
+      items.push(parseCfgText(text, f.name));
+    } catch (e) {
+      failed.push(f.name + "：" + e.message);
+    }
+  }
+  if (!items.length) {
+    toast("读取配置失败：" + (failed[0] || "没有可读的配置"), 3200);
+    return;
+  }
+  if (!bld.nodes.length) {
+    toast("画布上还没有设备：请先「读取 .topo」打开拓扑，再读取 .cfg 绑定设备", 3200);
+    return;
+  }
+  const { matched, missing } = applyCfgToNodes(items);
+  const parts = [];
+  if (matched.length) {
+    parts.push("已把 " + matched.length + " 份配置挂到拓扑设备：" +
+      matched.slice(0, 4).map(x => x.node.name).join("、") + (matched.length > 4 ? " 等" : ""));
+  }
+  if (missing.length) {
+    const have = bld.nodes.slice(0, 6).map(n => n.name).join("、") + (bld.nodes.length > 6 ? "…" : "");
+    parts.push(missing.length + " 份没找到同名设备（" +
+      missing.slice(0, 3).map(x => x.name).join("、") + (missing.length > 3 ? "…" : "") + "；画布里有：" + have + "）");
+  }
+  if (failed.length) parts.push(failed.length + " 份读取失败：" + failed[0]);
+  toast(parts.join("；") || "没有可应用的配置", 3600);
+}
+
 // 读取文件：按 UTF-8 读，失败再退回 GBK（老 eNSP 偶尔存成 ANSI）/* ---------- 读取设备接口地址 ---------- */
 
 // "GigabitEthernet0/0/0" -> "GE0/0/0"；"Ethernet0/0/1" -> "E0/0/1"
@@ -3336,16 +2110,6 @@ function pcSettings(opt, seq) {
     "  -simpc_dhcpv6_state 0  -simpc_dns_auto_state 1 ";
 }
 
-function getTopo(scenarioId) {
-  const t = TOPO_MAP[scenarioId];
-  if (!t) return null;
-  return typeof t === "function" ? t(getParams(currentScenario())) : t;
-}
-
-function generateTopo(scenarioId) {
-  return generateTopoData(getTopo(scenarioId));
-}
-
 function generateTopoData(t) {
   if (!t) return null;
 
@@ -3444,116 +2208,14 @@ function deviceColor(model) {
   return "#64748b";
 }
 
-function buildTopoSvg() {
-  const t = getTopo(state.scenarioId);
-  if (!t) return '<div style="padding:20px;text-align:center">当前场景没有拓扑数据</div>';
-
-  const devs = t.devs;
-  const xs = devs.map(d => d[2]);
-  const ys = devs.map(d => d[3]);
-  const padX = 80, padY = 60;
-  const minX = Math.min(...xs), maxX = Math.max(...xs);
-  const minY = Math.min(...ys), maxY = Math.max(...ys);
-  const w = (maxX - minX) + padX * 2;
-  const h = (maxY - minY) + padY * 2;
-  const ox = -minX + padX;
-  const oy = -minY + padY;
-
-  const find = n => devs.find(d => d[0] === n);
-  const lines = t.links.map(l => {
-    const a = find(l[0]), b = find(l[2]);
-    if (!a || !b) return "";
-    const ax = a[2] + ox, ay = a[3] + oy, bx = b[2] + ox, by = b[3] + oy;
-    const dx = bx - ax, dy = by - ay;
-    const dist = Math.hypot(dx, dy) || 1;
-    const ux = dx / dist, uy = dy / dist;
-    const nx = -uy, ny = ux;
-    const flip = dist < 150 ? -1 : 1;
-    // 与编辑器画布同一套：从 62×34 框边缘沿射线外移，再沿法线偏移
-    const place = (px, py, vx, vy, sign, text) => {
-      const tEdge = Math.min(
-        Math.abs(vx) < 1e-6 ? 1e6 : 31 / Math.abs(vx),
-        Math.abs(vy) < 1e-6 ? 1e6 : 17 / Math.abs(vy)
-      ) + 10;
-      const vOff = 9 * sign;
-      const lx = px + vx * tEdge + nx * vOff;
-      const ly = py + vy * tEdge + ny * vOff + 3;
-      const anchor = vx > 0.06 ? "start" : (vx < -0.06 ? "end" : "middle");
-      return '<text x="' + lx + '" y="' + ly + '" text-anchor="' + anchor +
-        '" font-size="8.5" fill="currentColor" opacity="0.62"' +
-        ' font-family="ui-monospace,Consolas,monospace">' + xmlEsc(text) + '</text>';
-    };
-    return '<line x1="' + ax + '" y1="' + ay + '" x2="' + bx + '" y2="' + by +
-        '" stroke="currentColor" stroke-width="1.5" opacity="0.38" />' +
-      place(ax, ay, ux, uy, flip, l[1]) +
-      place(bx, by, -ux, -uy, -flip, l[3]);
-  }).join("");
-
-  const nodes = devs.map(d => {
-    const name = d[0], model = d[1];
-    const cx = d[2] + ox, cy = d[3] + oy;
-    const c = deviceColor(model);
-    return '<g>' +
-      '<rect x="' + (cx - 31) + '" y="' + (cy - 17) + '" width="62" height="34" rx="8" ' +
-        'fill="' + c + '" opacity="0.16" stroke="' + c + '" stroke-width="1.6" />' +
-      '<text x="' + cx + '" y="' + (cy + 4) + '" text-anchor="middle" font-size="11.5" ' +
-        'font-weight="650" fill="' + c + '" font-family="ui-monospace,Consolas,monospace">' + xmlEsc(name) + '</text>' +
-      '<text x="' + cx + '" y="' + (cy + 30) + '" text-anchor="middle" font-size="9" ' +
-        'fill="currentColor" opacity="0.55">' + xmlEsc(model) + '</text>' +
-    '</g>';
-  }).join("");
-
-  const legend = [
-    ["路由器 AR", "#2563eb"], ["交换机 S5700", "#059669"], ["防火墙 USG", "#d97706"],
-    ["无线 AC", "#7c3aed"], ["AP", "#c026d3"]
-  ].filter(x => devs.some(d => deviceColor(d[1]) === x[1]))
-   .map(x => '<span><i style="background:' + x[1] + '"></i>' + x[0] + '</span>').join("");
-
-  return '<div class="topo-view">' +
-    '<svg viewBox="0 0 ' + w + ' ' + h + '" xmlns="http://www.w3.org/2000/svg">' +
-      lines + nodes +
-    '</svg>' +
-    '<div class="topo-legend">' + legend +
-      '<span style="margin-left:auto">' + devs.length + ' 台设备 · ' + t.links.length + ' 条链路</span>' +
-    '</div>' +
-  '</div>';
-}
-
 /* ============================================================
-   状态
+   状态（示例场景已移除，只保留主题设置）
    ============================================================ */
 const STORAGE_KEY = "ensp-agent-state-v1";
-
-const state = {
-  scenarioId: SCENARIOS[0].id,
-  params: {},
-  tab: 0,
-  theme: "light",
-  comments: false
-};
-
-function currentScenario() {
-  return SCENARIOS.find(s => s.id === state.scenarioId) || SCENARIOS[0];
-}
-
-function getParams(sc) {
-  if (!state.params[sc.id]) {
-    const o = {};
-    sc.params.forEach(p => { o[p.key] = p.value; });
-    state.params[sc.id] = o;
-  }
-  return state.params[sc.id];
-}
+const state = { theme: "light" };
 
 function saveState() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      scenarioId: state.scenarioId,
-      params: state.params,
-      theme: state.theme,
-      comments: state.comments
-    }));
-  } catch (e) { /* 隐私模式忽略 */ }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ theme: state.theme })); } catch (e) { /* 忽略 */ }
 }
 
 function loadState() {
@@ -3561,28 +2223,12 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
     const d = JSON.parse(raw);
-    if (d.scenarioId && SCENARIOS.some(s => s.id === d.scenarioId)) state.scenarioId = d.scenarioId;
-    if (d.params && typeof d.params === "object") state.params = d.params;
-    if (d.theme) state.theme = d.theme;
-    if (typeof d.comments === "boolean") state.comments = d.comments;
+    if (d.theme === "dark" || d.theme === "light") state.theme = d.theme;
   } catch (e) { /* 忽略损坏数据 */ }
 }
 
-/* ============================================================
-   生成
-   ============================================================ */
-function buildDevices() {
-  const sc = currentScenario();
-  const p = getParams(sc);
-  try {
-    return sc.build(p) || [];
-  } catch (err) {
-    return [{ name: "ERROR", model: "", script: "# 参数不合法：" + err.message }];
-  }
-}
-
 function stripComments(code) {
-  return code
+  return String(code || "")
     .split("\n")
     .filter(line => !line.trim().startsWith("#"))
     .join("\n")
@@ -3591,8 +2237,7 @@ function stripComments(code) {
 }
 
 function finalScript(dev) {
-  const raw = state.comments ? dev.script : stripComments(dev.script);
-  return raw + "\n";
+  return stripComments(dev && dev.script) + "\n";
 }
 
 /* ============================================================
@@ -3620,206 +2265,17 @@ function highlight(code) {
   }).join("\n");
 }
 
-/* ============================================================
-   渲染：场景列表
-   ============================================================ */
-const elScenarioList = document.getElementById("scenarioList");
-const elParamForm = document.getElementById("paramForm");
-const elTabs = document.getElementById("tabs");
-const elCodeWrap = document.getElementById("codeWrap");
-const elWsName = document.getElementById("wsName");
-const elWsDesc = document.getElementById("wsDesc");
-const elTips = document.getElementById("tipsList");
 const elToast = document.getElementById("toast");
-
-function renderScenarioList() {
-  elScenarioList.innerHTML = "";
-  SCENARIOS.forEach((sc, i) => {
-    const btn = document.createElement("button");
-    btn.className = "sc-item" + (sc.id === state.scenarioId ? " active" : "");
-    btn.title = sc.name + " — " + sc.desc;
-    btn.innerHTML =
-      '<span class="sc-idx">' + (i + 1) + '</span>' +
-      '<span class="sc-body">' +
-        '<span class="sc-name">' + sc.name + '</span>' +
-        '<span class="sc-desc">' + sc.desc + '</span>' +
-      '</span>' +
-      '<span class="sc-tag">' + sc.tag + '</span>';
-    btn.addEventListener("click", () => {
-      if (state.scenarioId === sc.id) return;
-      state.scenarioId = sc.id;
-      state.tab = 0;
-      renderAll();
-      saveState();
-    });
-    elScenarioList.appendChild(btn);
-  });
-}
-
-/* ============================================================
-   渲染：参数
-   ============================================================ */
-function renderParams() {
-  const sc = currentScenario();
-  const vals = getParams(sc);
-  elParamForm.innerHTML = "";
-  sc.params.forEach(p => {
-    const wrap = document.createElement("div");
-    wrap.className = "field";
-    const id = "p_" + sc.id + "_" + p.key;
-    wrap.innerHTML =
-      '<label for="' + id + '">' + p.label + '</label>' +
-      '<input id="' + id + '" type="' + (p.type === "number" ? "number" : "text") + '" ' +
-        'value="' + String(vals[p.key]).replace(/"/g, "&quot;") + '">';
-    const input = wrap.querySelector("input");
-    input.addEventListener("input", () => {
-      let v = input.value;
-      if (p.type === "number") {
-        v = v === "" ? "" : String(parseInt(v, 10) || 0);
-      }
-      vals[p.key] = v;
-      renderScripts();
-      saveState();
-    });
-    elParamForm.appendChild(wrap);
-  });
-
-  const reset = document.createElement("button");
-  reset.className = "btn reset";
-  reset.textContent = "恢复默认";
-  reset.title = "把当前场景的参数还原为默认值";
-  reset.addEventListener("click", () => {
-    const o = {};
-    sc.params.forEach(x => { o[x.key] = x.value; });
-    state.params[sc.id] = o;
-    renderParams();
-    renderScripts();
-    saveState();
-    toast("参数已恢复默认");
-  });
-  elParamForm.appendChild(reset);
-}
-
-/* ============================================================
-   渲染：tabs + 脚本
-   ============================================================ */
-function renderTabs(devices) {
-  elTabs.innerHTML = "";
-
-  const tv = document.createElement("button");
-  tv.className = "tab" + (state.tab === -2 ? " active" : "");
-  tv.textContent = "拓扑图";
-  tv.addEventListener("click", () => {
-    state.tab = -2;
-    renderTabs(devices);
-    renderScripts();
-  });
-  elTabs.appendChild(tv);
-
-  devices.forEach((d, i) => {
-    const b = document.createElement("button");
-    b.className = "tab" + (state.tab === i ? " active" : "");
-    b.innerHTML = d.name + (d.model ? '<span class="model">' + d.model + '</span>' : "");
-    b.addEventListener("click", () => {
-      state.tab = i;
-      renderTabs(devices);
-      renderScripts();
-    });
-    elTabs.appendChild(b);
-  });
-  const all = document.createElement("button");
-  all.className = "tab" + (state.tab === -1 ? " active" : "");
-  all.textContent = "全部设备";
-  all.addEventListener("click", () => {
-    state.tab = -1;
-    renderTabs(devices);
-    renderScripts();
-  });
-  elTabs.appendChild(all);
-}
-
-function renderScripts() {
-  const devices = buildDevices();
-  if (state.tab >= devices.length) state.tab = 0;
-  renderTabs(devices);
-
-  if (state.tab === -2) {
-    elCodeWrap.innerHTML = buildTopoSvg();
-    return;
-  }
-
-  const showAll = state.tab === -1;
-  const list = showAll ? devices : [devices[state.tab]].filter(Boolean);
-
-  elCodeWrap.innerHTML = "";
-  list.forEach(dev => {
-    const script = finalScript(dev);
-    const lines = script.trim().split("\n").length;
-    const issues = dev.model ? vrpLint(script, dev.model) : [];
-    const errs = issues.filter(x => x.level === "error").length;
-    const warns = issues.length - errs;
-    let tag = "";
-    if (dev.model) {
-      if (errs) tag = '<span class="dev-warn">' + errs + " 处会报错</span>";
-      else if (warns) tag = '<span class="dev-warn">' + warns + " 处提醒</span>";
-      else tag = '<span class="dev-ok">命令已核对</span>';
-    }
-    let lintHtml = "";
-    if (issues.length) {
-      lintHtml =
-        '<div class="dev-lint">' +
-        issues.map(x =>
-          '<div class="li ' + (x.level === "error" ? "err" : "warn") + '">' +
-            '<span class="ln">' + x.line + '</span>' +
-            '<span class="tag">' + (x.level === "error" ? "错误" : "提醒") + '</span>' +
-            '<span>' + esc(x.msg) + '</span>' +
-          '</div>').join("") +
-        '</div>';
-    }
-    const card = document.createElement("div");
-    card.className = "dev-card";
-    card.innerHTML =
-      '<div class="dev-head">' +
-        '<div class="dev-name">' +
-          '<span>' + dev.name + '</span>' +
-          (dev.model ? '<span class="badge">' + dev.model + '</span>' : '') +
-          tag +
-          '<span class="dev-meta">' + lines + ' 行</span>' +
-        '</div>' +
-        '<button class="dev-copy">复制</button>' +
-      '</div>' +
-      '<pre><code>' + highlight(script.trimEnd()) + '</code></pre>' +
-      lintHtml;
-    card.querySelector(".dev-copy").addEventListener("click", e => {
-      copyText(script, e.currentTarget);
-    });
-    elCodeWrap.appendChild(card);
-  });
-}
-
-function renderMeta() {
-  const sc = currentScenario();
-  elWsName.textContent = sc.name;
-  elWsDesc.textContent = sc.desc;
-  elTips.innerHTML = sc.tips.map(t => "<li>" + t + "</li>").join("");
-}
-
-function renderAll() {
-  renderScenarioList();
-  renderParams();
-  renderMeta();
-  renderScripts();
-}
 
 /* ============================================================
    交互
    ============================================================ */
 let toastTimer = null;
-function toast(msg) {
+function toast(msg, ms) {
   elToast.textContent = msg;
   elToast.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => elToast.classList.remove("show"), 1600);
+  toastTimer = setTimeout(() => elToast.classList.remove("show"), ms || 1800);
 }
 
 function copyText(text, btn) {
@@ -3863,46 +2319,6 @@ function download(filename, text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-document.getElementById("copyAllBtn").addEventListener("click", () => {
-  if (state.tab === -2) { toast("拓扑图模式下请先选择具体设备"); return; }
-  const devices = buildDevices();
-  const showAll = state.tab === -1;
-  const list = showAll ? devices : [devices[state.tab]].filter(Boolean);
-  const text = list.map(d =>
-    (list.length > 1 ? "===== " + d.name + " =====\n" : "") + finalScript(d)
-  ).join("\n");
-  copyText(text, null);
-});
-
-document.getElementById("dlAllBtn").addEventListener("click", () => {
-  if (state.tab === -2) { toast("拓扑图模式下请先选择具体设备"); return; }
-  const devices = buildDevices();
-  if (!devices.length) return;
-  if (devices.length === 1) {
-    download(devices[0].name + ".cfg", finalScript(devices[0]));
-    toast("已下载 " + devices[0].name + ".cfg");
-    return;
-  }
-  devices.forEach((d, i) => {
-    setTimeout(() => download(d.name + ".cfg", finalScript(d)), i * 180);
-  });
-  toast("正在下载 " + devices.length + " 个脚本文件");
-});
-
-document.getElementById("dlTopoBtn").addEventListener("click", () => {
-  const sc = currentScenario();
-  let xml;
-  try {
-    xml = generateTopo(sc.id);
-  } catch (e) {
-    toast("拓扑生成失败：" + e.message);
-    return;
-  }
-  if (!xml) { toast("当前场景没有拓扑定义"); return; }
-  download(sc.name + ".topo", xml);
-  toast("已下载拓扑，用 eNSP 直接打开");
-});
-
 /* ============================================================
    执行面板：通过本地 server.js 把脚本送到 eNSP 设备
    ============================================================ */
@@ -3916,23 +2332,17 @@ function servedByServer() {
   return location.protocol === "http:" || location.protocol === "https:";
 }
 
-// 当前要执行/复制的设备：自由拓扑模式取画布选中设备，场景模式取标签页设备
+// 当前要执行的设备：画布上选中的设备
 function activeDevice() {
-  if (document.body.classList.contains("builder-mode")) {
-    const n = bldNode(bld.sel);
-    if (!n) return null;
-    return { name: n.name, script: bldScriptFor(n) };
-  }
-  if (state.tab < 0) return null;
-  return buildDevices()[state.tab] || null;
-}
-
-// 自由拓扑模式下，优先连到选中设备对应的 telnet 端口
-function preferredPort() {
-  if (!document.body.classList.contains("builder-mode")) return null;
   const n = bldNode(bld.sel);
   if (!n) return null;
-  return bldComPorts()[n.id] || null;
+  return { name: n.name, script: bldScriptFor(n) };
+}
+
+// 优先连到选中设备在 .topo 里分配到的 telnet 端口
+function preferredPort() {
+  const n = bldNode(bld.sel);
+  return n ? (bldComPorts()[n.id] || null) : null;
 }
 
 function setExecStatus(text, kind) {
@@ -4021,19 +2431,6 @@ function ensureWs() {
   });
 }
 
-document.getElementById("openExecBtn").addEventListener("click", async () => {
-  execPanel.classList.add("open");
-  if (!servedByServer()) {
-    execBody.innerHTML = "";
-    execLine("err", '<span class="mark">!</span> 当前以本地文件方式打开，执行功能需要先启动本地服务：');
-    execLine("sys", "1. 在本目录执行  node server.js");
-    execLine("sys", "2. 浏览器访问  http://localhost:8080");
-    setExecStatus("未连接服务", "err");
-    return;
-  }
-  try { await ensureWs(); } catch (e) { setExecStatus(e.message, "err"); }
-});
-
 document.getElementById("closeExec").addEventListener("click", () => {
   execPanel.classList.remove("open");
 });
@@ -4063,7 +2460,7 @@ document.getElementById("runBtn").addEventListener("click", async () => {
   if (execRunning) { toast("正在执行，请等待完成"); return; }
   const dev = activeDevice();
   if (!dev) {
-    toast(document.body.classList.contains("builder-mode") ? "先在画布上选中一台设备" : "请先在设备标签里选中一台设备");
+    toast("先在画布上选中一台设备");
     return;
   }
   const script = finalScript(dev);
@@ -4087,12 +2484,6 @@ document.getElementById("runBtn").addEventListener("click", async () => {
     setExecStatus(e.message, "err");
     toast(e.message);
   }
-});
-
-document.getElementById("cmtToggle").addEventListener("change", e => {
-  state.comments = e.target.checked;
-  renderScripts();
-  saveState();
 });
 
 const themeBtn = document.getElementById("themeBtn");
@@ -4137,9 +2528,11 @@ const PORT_SPEC = {
   AR201:    { prefix: "GE0/0/", first: 0, count: 2 },
   AR3260:   { prefix: "GE0/0/", first: 0, count: 3 },
   S5700:    { prefix: "GE0/0/", first: 1, count: 24 },
-  S3700:    { prefix: "GE0/0/", first: 1, count: 24 },
+  // eNSP 的 S3700 是 22 个百兆 + 2 个千兆上联口，不是 24 个 GE
+  S3700:    { ports: Array.from({ length: 22 }, (_, i) => "E0/0/" + (i + 1)).concat(["GE0/0/1", "GE0/0/2"]) },
   AC6605:   { prefix: "GE0/0/", first: 1, count: 24 },
-  USG6000V: { prefix: "GE1/0/", first: 0, count: 7 },
+  // GE0/0/0 是带外管理口（出厂绑 vpn-instance default），GE1/0/0~6 是业务口
+  USG6000V: { ports: ["GE0/0/0"].concat(Array.from({ length: 7 }, (_, i) => "GE1/0/" + i)) },
   USG5500:  { prefix: "GE0/0/", first: 0, count: 3 },
   AP4030:   { prefix: "GE0/0/", first: 0, count: 2 },
   PC:       { prefix: "E0/0/",  first: 1, count: 1 },
@@ -4159,12 +2552,12 @@ const elBldLabelSel = document.getElementById("bldLabelSel");
 const elAddrMask = document.getElementById("addrMask");
 const elAddrBody = document.getElementById("addrBody");
 const elAddrNote = document.getElementById("addrNote");
-const bldOpenBtn = document.getElementById("bldOpenBtn");
 
 const bld = { nodes: [], edges: [], nets: [], mode: "select", sel: null, linkFrom: null, seq: 1 };
 
 function bldPorts(model) {
   const s = PORT_SPEC[model] || PORT_SPEC.PC;
+  if (Array.isArray(s.ports)) return s.ports.slice();
   const out = [];
   for (let i = 0; i < s.count; i++) out.push(s.prefix + (s.first + i));
   return out;
@@ -4502,18 +2895,43 @@ function bldRenderProps() {
   const comRow = '<div class="prop-row"><label>登录端口</label><input value="' +
     (cp ? "127.0.0.1:" + cp : "无命令行") + '" disabled></div>';
 
+  const modelSel = '<div class="prop-row"><label>型号（识别不准可改）</label><select id="pModel">' +
+    Object.keys(DEVICE_PROFILE).map(m => '<option value="' + m + '"' + (m === n.model ? " selected" : "") + '>' + m + '</option>').join("") +
+    '</select></div>';
+
+  // 导入 / AI 生成的自定义配置：展示文本 + 复用自检结果
+  const cfgText = (n.aiConfig || "").trim();
+  let cfgHtml = "";
+  if (cfgText) {
+    const issues = vrpLint(cfgText, n.model);
+    const errN = issues.filter(x => x.level === "error").length;
+    const warnN = issues.length - errN;
+    let lintHtml;
+    if (!issues.length) {
+      lintHtml = '<div class="prop-lint ok">命令自检：全部通过</div>';
+    } else {
+      const parts = [];
+      if (errN) parts.push(errN + " 处会报错");
+      if (warnN) parts.push(warnN + " 处提醒");
+      lintHtml = '<div class="prop-lint' + (errN ? " err" : "") + '">命令自检：' + parts.join("，") +
+        '<details class="prop-lint-list"><summary>查看行号与原因</summary><ul>' +
+        issues.map(x => '<li class="' + (x.level === "error" ? "err" : "warn") + '"><b>L' + x.line + '</b>' + xmlEsc(x.msg) + '</li>').join("") +
+        '</ul></details></div>';
+    }
+    cfgHtml =
+      '<details class="prop-cfg"><summary>设备配置（' + cfgText.split("\n").length + ' 行）</summary>' +
+      '<pre>' + xmlEsc(cfgText) + '</pre></details>' + lintHtml;
+  }
+
   elBldProps.innerHTML =
     '<div class="prop-row"><label>设备名</label><input id="pName" value="' + xmlEsc(n.name) + '"></div>' +
     '<p class="prop-warn" id="pWarn" style="display:none"></p>' +
-    '<div class="prop-row"><label>型号</label><input value="' + n.model + '" disabled></div>' +
+    modelSel +
     comRow +
     ipFields +
     '<div class="prop-row"><label>端口（' + bldPorts(n.model).length + '）</label>' +
       '<div class="prop-ports">' + ports + '</div></div>' +
-    ((n.aiConfig || "").trim()
-      ? '<details class="prop-cfg"><summary>AI 配置（' + (n.aiConfig.trim().split("\n").length) + ' 行）</summary>' +
-        '<pre>' + xmlEsc(n.aiConfig.trim()) + '</pre></details>'
-      : "");
+    cfgHtml;
 
   const nameIn = elBldProps.querySelector("#pName");
   const warnEl = elBldProps.querySelector("#pWarn");
@@ -4526,6 +2944,20 @@ function bldRenderProps() {
   }
 
   if (dup) checkName();
+
+  // 改型号：端口列表跟着换，新端口列表里不存在的连线一并清掉（典型是导入 .cfg 时型号猜错）
+  const selModel = elBldProps.querySelector("#pModel");
+  if (selModel) selModel.addEventListener("change", () => {
+    const old = n.model;
+    n.model = selModel.value;
+    if (n.model === old) return;
+    const newPorts = bldPorts(n.model);
+    const before = bld.edges.length;
+    bld.edges = bld.edges.filter(e => !(e.a === n.id && !newPorts.includes(e.pa)) && !(e.b === n.id && !newPorts.includes(e.pb)));
+    if (bld.edges.length !== before) toast("型号 " + old + " → " + n.model + "：移除了 " + (before - bld.edges.length) + " 条端口不兼容的连线");
+    bldRender();
+    bldSave();
+  });
 
   nameIn.addEventListener("input", () => {
     const raw = nameIn.value.replace(/[^\w\-]/g, "");
@@ -5204,24 +3636,6 @@ function renderDevLib() {
   });
 }
 
-function bldOpen() {
-  document.body.classList.add("builder-mode");
-  bldOpenBtn.classList.add("on");
-  bldRender();
-  requestAnimationFrame(() => bldRenderEdges());
-}
-
-function bldClose() {
-  document.body.classList.remove("builder-mode");
-  bldOpenBtn.classList.remove("on");
-}
-
-bldOpenBtn.addEventListener("click", () => {
-  document.body.classList.contains("builder-mode") ? bldClose() : bldOpen();
-});
-
-document.getElementById("bldBackBtn").addEventListener("click", bldClose);
-
 elBldLinkBtn.addEventListener("click", () => {
   bldSetMode(bld.mode === "link" ? "select" : "link");
 });
@@ -5285,6 +3699,18 @@ elBldTopoFile.addEventListener("change", async () => {
   }
 });
 
+/* ---------- 读取 .cfg ---------- */
+const elBldCfgBtn = document.getElementById("bldCfgBtn");
+const elBldCfgFile = document.getElementById("bldCfgFile");
+if (elBldCfgBtn && elBldCfgFile) {
+  elBldCfgBtn.addEventListener("click", () => elBldCfgFile.click());
+  elBldCfgFile.addEventListener("change", async () => {
+    const files = Array.from(elBldCfgFile.files || []);
+    elBldCfgFile.value = "";             // 同一批文件能重复读
+    await readCfgFiles(files);
+  });
+}
+
 // 直接把 .topo 拖进画布
 ["dragenter", "dragover"].forEach(ev => {  elBldCanvas.addEventListener(ev, e => {
     if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
@@ -5302,17 +3728,21 @@ elBldTopoFile.addEventListener("change", async () => {
 elBldCanvas.addEventListener("drop", async e => {
   e.preventDefault();
   elBldCanvas.classList.remove("drop-hot");
-  const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if (!file) return;
-  if (!/\.(topo|xml)$/i.test(file.name)) {
-    toast("只认 .topo 文件，拖进来的是 " + file.name);
-    return;
+  const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+  if (!files.length) return;
+  const topos = files.filter(f => /\.(topo|xml)$/i.test(f.name));
+  const cfgs = files.filter(f => /\.(cfg|zip)$/i.test(f.name));
+  if (topos.length) {
+    try {
+      const text = await readTopoFile(topos[0]);
+      importTopo(text, topos[0].name);
+    } catch (err) {
+      toast("读取失败：" + err.message);
+    }
   }
-  try {
-    const text = await readTopoFile(file);
-    importTopo(text, file.name);
-  } catch (err) {
-    toast("读取失败：" + err.message);
+  if (cfgs.length) await readCfgFiles(cfgs);
+  if (!topos.length && !cfgs.length) {
+    toast("只认 .topo / .cfg / vrpcfg.zip 文件，拖进来的是 " + files[0].name);
   }
 });
 
@@ -5415,7 +3845,6 @@ elBldCanvas.addEventListener("pointerdown", ev => {
 });
 
 document.addEventListener("keydown", e => {
-  if (!document.body.classList.contains("builder-mode")) return;
   const tag = (e.target.tagName || "").toUpperCase();
   if (tag === "INPUT" || tag === "TEXTAREA") return;
   if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); bldDelete(); }
@@ -5423,9 +3852,7 @@ document.addEventListener("keydown", e => {
 });
 
 if (window.ResizeObserver) {
-  new ResizeObserver(() => {
-    if (document.body.classList.contains("builder-mode")) bldRenderEdges();
-  }).observe(elBldCanvas);
+  new ResizeObserver(() => { bldRenderEdges(); }).observe(elBldCanvas);
 }
 
 /* ============================================================
@@ -6102,7 +4529,6 @@ function applyPlan(plan) {
 
 function aiApplyToCanvas() {
   if (!aiPlan) return;
-  if (!document.body.classList.contains("builder-mode")) bldOpen();
   if (bld.nodes.length && !confirm("画布上已有 " + bld.nodes.length + " 台设备，应用后会覆盖，继续？")) return;
 
   const plan = aiPlan;
@@ -6129,10 +4555,9 @@ elAiInput.addEventListener("keydown", e => {
    ============================================================ */
 loadState();
 applyTheme();
-document.getElementById("cmtToggle").checked = state.comments;
-renderAll();
 renderDevLib();
 bldLoad();
+bldRender();
 </script>
 </body>
 </html>

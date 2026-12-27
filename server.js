@@ -311,12 +311,102 @@ class DeviceSession {
     });
   }
 
+  /** 等待缓冲区里出现任意一个模式，返回命中的 key；超时返回空串 */
+  awaitAny(patterns, timeout) {
+    const start = Date.now();
+    return new Promise(resolve => {
+      const tick = () => {
+        for (const [key, re] of patterns) {
+          if (re.test(this.buf)) return resolve(key);
+        }
+        if (Date.now() - start > timeout) return resolve("");
+        setTimeout(tick, 60);
+      };
+      tick();
+    });
+  }
+
+  /**
+   * 连接后的登录 / 首次改密检查。
+   * eNSP 里的防火墙 / 开了 AAA 的设备会停在 Username: / Password:；
+   * 可用环境变量 ENSP_USER / ENSP_PASSWORD 自动登录（只试一次，避免触发 3 次失败锁 5 分钟）。
+   * 返回 { ok, message }
+   */
+  async login() {
+    const PROMPT_RE = /[<\[]([^<>\[\]]*)[>\]]\s*$/;
+    const CHANGE_RE = /password needs to be changed|Change now\?\s*\[Y\/N\]|Please input old password|Please input new password|Please confirm/i;
+    const FAIL_RE = /Authentication fail/i;
+    const WATCH = [
+      ["prompt", PROMPT_RE],
+      ["username", /Username\s*:/i],
+      ["password", /Password\s*:/i],
+      ["changepw", CHANGE_RE],
+      ["fail", FAIL_RE]
+    ];
+    const msgChange = "设备要求首次登录改密 / 输入旧密码（The password needs to be changed / Change now? / Please input old password）。请在 eNSP 控制台手工完成改密并 save，脚本不会自动应答密码类交互";
+    const msgFail = "认证失败（Authentication fail）。USG 连续失败 3 次会锁定约 5 分钟，已停止重试；请确认用户名 / 密码后等锁定解除再试";
+
+    // 先等设备把 banner / 登录提示吐出来，不先敲回车，避免把空回车当成用户名提交
+    let hit = await this.awaitAny(WATCH, 700);
+    if (!hit) {
+      this.buf = "";
+      this.sock.write("\r\n");
+      hit = await this.awaitAny(WATCH, 2500);
+    }
+    if (hit === "prompt") return { ok: true };
+    if (hit === "changepw") return { ok: false, message: msgChange };
+    if (hit === "fail") return { ok: false, message: msgFail };
+    if (hit !== "username" && hit !== "password") {
+      return { ok: false, message: "等待提示符超时：设备可能还在启动，或 eNSP 控制台未连上（只回 '#'）。请先在 eNSP 里确认能看到 <Huawei> / <R1> 提示符" };
+    }
+
+    // 走到这里说明停在登录界面（Username: 或 Password:）
+    const user = process.env.ENSP_USER || process.env.ENSP_USERNAME || "";
+    const pass = process.env.ENSP_PASSWORD || process.env.ENSP_PASS || "";
+    if (!user) {
+      return { ok: false, message: "设备停在登录界面（Username:）。请先在 eNSP 控制台手工登录；或设置环境变量 ENSP_USER / ENSP_PASSWORD 后重启本地服务，让工具自动登录" };
+    }
+    if (hit === "username") {
+      this.buf = "";
+      this.sock.write(user + "\r\n");
+      const h1 = await this.awaitAny([
+        ["password", /Password\s*:/i],
+        ["prompt", PROMPT_RE],
+        ["fail", FAIL_RE],
+        ["changepw", CHANGE_RE],
+        ["username", /Username\s*:/i]
+      ], 4000);
+      if (h1 === "prompt") return { ok: true };
+      if (h1 === "fail") return { ok: false, message: msgFail };
+      if (h1 === "changepw") return { ok: false, message: msgChange };
+      if (h1 === "username") return { ok: false, message: "输入用户名后设备又要求输入 Username:，用户名可能不被接受" };
+      if (h1 !== "password") return { ok: false, message: "输入用户名后未出现 Password: 提示" };
+    }
+    this.buf = "";
+    this.sock.write(pass + "\r\n");
+    const h2 = await this.awaitAny([
+      ["prompt", PROMPT_RE],
+      ["changepw", CHANGE_RE],
+      ["fail", FAIL_RE],
+      ["username", /Username\s*:/i]
+    ], 6000);
+    if (h2 === "prompt") return { ok: true };
+    if (h2 === "changepw") return { ok: false, message: msgChange };
+    if (h2 === "fail" || h2 === "username") return { ok: false, message: msgFail };
+    return { ok: false, message: "登录后未等到提示符，请检查 eNSP 控制台状态" };
+  }
+
   /** 执行一条命令，返回完整回显 */
   async exec(cmd) {
     if (!this.connected) throw new Error("设备未连接");
     this.buf = "";
     this.sock.write(cmd + "\r\n");
     let ok = await this.waitPrompt(CMD_TIMEOUT);
+
+    // 改密 / 输入旧密码这类交互：不能自动回 y，否则会一路卡在密码输入上
+    if (/password needs to be changed|Change now\?|Please input old password|Please input new password|Please confirm/i.test(this.buf)) {
+      return { text: this.buf, complete: false, confirmSkipped: true, passwordPrompt: true };
+    }
 
     // 交互式确认（save 会问 [Y/N]）
     if (/\[Y\/N\]|\(y\/n\)|Are you sure/i.test(this.buf)) {
@@ -412,11 +502,14 @@ class Client {
         const s = new DeviceSession(msg.port);
         try {
           await s.connect();
-          this.session = s;
-          // 敲个回车拿提示符
           s.buf = "";
-          s.sock.write("\r\n");
-          await s.waitPrompt(3000);
+          const login = await s.login();
+          if (!login.ok) {
+            s.close();
+            this.send({ type: "error", message: login.message });
+            break;
+          }
+          this.session = s;
           const prompt = (s.buf.match(/[<\[]([^<>\[\]]*)[>\]]\s*$/) || [])[1] || "";
           this.send({ type: "connected", port: msg.port, prompt });
         } catch (e) {
@@ -447,8 +540,8 @@ class Client {
           s = new DeviceSession(port);
           await s.connect();
           s.buf = "";
-          s.sock.write("\r\n");
-          await s.waitPrompt(2500);
+          const login = await s.login();
+          if (!login.ok) throw new Error(login.message);
           const r = await s.exec(msg.command || "display ip interface brief");
           this.send({ type: "probe_result", port, ok: true, output: r.text });
         } catch (e) {
@@ -495,9 +588,17 @@ class Client {
       if (wellKnown) {
         text += "\n\n[提示] global 端口是 1024 以下的知名端口，设备要求 [Y/N] 确认但 eNSP 控制台无法应答，这条映射没有生效。请改用 8080、2121 等高位端口映射到内网端口";
       }
-      const bad = wellKnown || /(Error:|Unrecognized command|Wrong parameter|Incomplete command|Too many parameters|Ambiguous command)/i.test(text);
+      // 改密 / 输入旧密码 / 首次登录改密：不能自动应答，停下来交给人处理
+      const pwdPrompt = /password needs to be changed|Change now\?|Please input old password|Please input new password|Please confirm/i.test(text);
+      if (pwdPrompt) {
+        text += "\n\n[提示] 设备停在改密 / 密码交互，脚本不会自动应答这类提示；请在 eNSP 控制台手工处理（改密后记得 save）再继续。注意 USG 改管理员口令会随 HRP 同步覆盖备机";
+      }
+      // 幂等脚本里 `undo ip pool xxx` 在地址池本来就不存在时会回 Error: This pool does not exist，
+      // 属于无害回显（自动配置脚本重跑时常见），不要标成失败
+      const benign = /pool does not exist/i.test(text);
+      const bad = !benign && (wellKnown || pwdPrompt || /(Error:|Unrecognized command|Wrong parameter|Incomplete command|Too many parameters|Ambiguous command)/i.test(text));
       this.send({ type: "line", index, total, cmd, output: text, ok: !bad });
-      if (/^save$/i.test(cmd.trim()) || wellKnown) skipNextY = true;
+      if (/^save$/i.test(cmd.trim()) || wellKnown || pwdPrompt) skipNextY = true;
     }
     this.send({ type: "done", total });
   }

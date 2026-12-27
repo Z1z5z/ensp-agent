@@ -115,7 +115,8 @@ function extractDecl(src, name) {
     new RegExp("^const\\s+" + name + "\\s*=", "m"),
     new RegExp("^let\\s+" + name + "\\s*=", "m"),
     new RegExp("^var\\s+" + name + "\\s*=", "m"),
-    new RegExp("^function\\s+" + name + "\\s*\\(", "m")
+    new RegExp("^function\\s+" + name + "\\s*\\(", "m"),
+    new RegExp("^async\\s+function\\s+" + name + "\\s*\\(", "m")
   ];
   for (const p of pats) {
     const m = p.exec(src);
@@ -134,7 +135,7 @@ function loadGen(htmlPath) {
   const src = m[1];
 
   const want = [
-    "SCENARIOS", "TOPO_MAP", "DEVICE_PROFILE", "PORT_SPEC", "NAME_PREFIX",
+    "DEVICE_PROFILE", "PORT_SPEC", "NAME_PREFIX",
     "topoUuid", "portIndex", "xmlEsc", "pcSettings", "generateTopoData", "deviceColor",
     "VRP_IF_TYPES", "VRP_PLATFORM_RULES", "vrpLint"
   ];
@@ -186,12 +187,13 @@ function loadGen(htmlPath) {
   vm.runInContext(parts.join("\n\n") + exportCode, ctx, { filename: "index-extract.js" });
 
   const g = sandbox.__gen;
-  if (!g || !Array.isArray(g.SCENARIOS) || !g.SCENARIOS.length) {
+  if (!g || !g.DEVICE_PROFILE) {
     throw new Error("提取到的数据为空，index.html 结构可能变了");
   }
   return {
-    SCENARIOS: g.SCENARIOS,
-    TOPO_MAP: g.TOPO_MAP,
+    // 内置示例场景已全部移除，保留空数组 / 空对象兼容旧调用方
+    SCENARIOS: [],
+    TOPO_MAP: {},
     DEVICE_PROFILE: g.DEVICE_PROFILE,
     PORT_SPEC: g.PORT_SPEC,
     generateTopoData: g.generateTopoData,
@@ -341,6 +343,8 @@ function makeSandbox() {
     // builder 里的 toast() 在无界面环境下只做记录
     toast: () => {},
     __toasts: [],
+    // 读取 .cfg / vrpcfg.zip 用到的 Web API（Node 18+ 自带）
+    TextDecoder, TextEncoder, Blob, Response, DecompressionStream,
     setTimeout, clearTimeout, setInterval, clearInterval
   };
   sandbox.window = sandbox;
@@ -357,7 +361,7 @@ function loadBuilder(htmlPath) {
 
   const want = [
     // 数据表
-    "SCENARIOS", "TOPO_MAP", "DEVICE_PROFILE", "PORT_SPEC", "NAME_PREFIX", "LIB_GROUPS",
+    "DEVICE_PROFILE", "PORT_SPEC", "NAME_PREFIX", "LIB_GROUPS",
     // 基础工具
     "topoUuid", "portIndex", "xmlEsc", "pcSettings", "generateTopoData", "deviceColor",
     "ipToInt", "intToIp", "netParse", "vrpIf",
@@ -371,6 +375,8 @@ function loadBuilder(htmlPath) {
     // 读取 .topo
     "portFromIndex", "MODEL_ALIAS", "normalizeModel", "parseSimPcSettings",
     "maskToBits", "parseTopoXml", "bldInferNets",
+    // 读取 .cfg / vrpcfg.zip
+    "detectCfgModel", "parseCfgText", "readCfgZipText", "inflateRawBytes", "applyCfgToNodes",
     // 产出
     "bldScriptFor", "bldTopoData",
     // 命令自检
@@ -396,6 +402,9 @@ function loadBuilder(htmlPath) {
 // 这些函数只负责重画 DOM，不参与生成；无界面环境下置空
 ["ipRender","ipRenderNets","ipRenderLinks","bldRender","bldRenderEdges","bldRenderNodes","bldSave","bldLoad","saveState"]
   .forEach(function (n) { if (typeof globalThis[n] !== "function") globalThis[n] = function () {}; });
+// addCfgDevices 会读画布尺寸和「连线」按钮，这里给个空壳
+if (typeof globalThis.elBldCanvas === "undefined") globalThis.elBldCanvas = { clientWidth: 900, clientHeight: 560 };
+if (typeof globalThis.elBldLinkBtn === "undefined") globalThis.elBldLinkBtn = { classList: { remove() {} } };
 
 globalThis.__bldApi = {
   state: bld,
@@ -418,6 +427,7 @@ globalThis.__bldApi = {
   autoAssign: bldAutoAssign,
   applyIpPlan: bldApplyIpPlan,
   parseTopoXml, bldInferNets, portFromIndex, normalizeModel, parseSimPcSettings,
+  detectCfgModel, parseCfgText, readCfgZipText, applyCfgToNodes,
   nextCidr: bldNextCidr,
   isTermModel, isL3Model, isSwModel, vrpIf, netParse, intToIp, ipToInt,
   lint: vrpLint, lintRules: VRP_PLATFORM_RULES,
@@ -438,16 +448,10 @@ module.exports = { loadGen, loadBuilder, extractDecl, makeSandbox };
 if (require.main === module) {
   const path = require("path");
   const g = loadGen(path.join(__dirname, "..", "index.html"));
-  console.log("场景数:", g.SCENARIOS.length);
-  console.log("场景:", g.SCENARIOS.map(s => s.id).join(", "));
   console.log("型号数:", Object.keys(g.DEVICE_PROFILE).length);
-  const first = g.SCENARIOS[0];
-  const p = {};
-  first.params.forEach(x => { p[x.key] = x.value; });
-  const devs = first.build(p);
-  console.log("首个场景设备:", devs.map(d => d.name + "(" + d.model + ")").join(", "));
-  const t = g.TOPO_MAP[first.id];
-  const topo = typeof t === "function" ? t(p) : t;
-  const xml = g.generateTopoData(topo);
-  console.log("topo 长度:", xml ? xml.length : 0, "字节，含 dev:", (xml.match(/<dev /g) || []).length);
+  console.log("端口规格:", Object.keys(g.PORT_SPEC).join(", "));
+  const b = loadBuilder(path.join(__dirname, "..", "index.html"));
+  console.log("S5700 端口:", b.ports("S5700").slice(0, 3).join(" "), "… 共", b.ports("S5700").length);
+  console.log("S3700 端口:", b.ports("S3700").slice(0, 2).join(" "), "…", b.ports("S3700").slice(-2).join(" "), "共", b.ports("S3700").length);
+  console.log("USG6000V 端口:", b.ports("USG6000V").join(" "));
 }

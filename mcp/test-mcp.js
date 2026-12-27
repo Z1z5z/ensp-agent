@@ -52,54 +52,21 @@ function check(label, cond, detail) {
 (async () => {
   console.log("\n[1] 握手");
   const init = await rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "regress", version: "1" } });
-  check("initialize 返回 serverInfo", init.result && init.result.serverInfo.name === "ensp-script-writer");
+  check("initialize 返回 serverInfo", init.result && init.result.serverInfo.name === "ensp-manager");
   check("声明 tools 能力", init.result.capabilities && init.result.capabilities.tools);
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
 
   console.log("\n[2] tools/list");
   const list = await rpc("tools/list", {});
-  check("11 个工具", list.result.tools.length === 11, list.result.tools.map(t => t.name).join(","));
+  const names = list.result.tools.map(t => t.name);
+  check("7 个工具（示例场景工具已移除）", names.length === 7, names.join(","));
+  check("无场景类遗留工具", !names.some(n => /scenario|generate_config|generate_topo/.test(n)), names.join(","));
   check("每个工具都有 inputSchema", list.result.tools.every(t => t.inputSchema && t.inputSchema.type === "object"));
-
-  console.log("\n[3] list_scenarios");
-  const sc = await call("list_scenarios", {});
-  check("列出 13 个场景", /共 13 个场景/.test(txt(sc)), txt(sc).slice(0, 80));
-  const scFiltered = await call("list_scenarios", { keyword: "vlan" });
-  check("关键词过滤生效", !/共 13 个场景/.test(txt(scFiltered)));
-
-  console.log("\n[4] get_scenario");
-  const gs = await call("get_scenario", { id: "ospf-single", with_script: true });
-  check("含设备清单", /设备（3 台）/.test(txt(gs)));
-  check("含配置脚本", /sysname/.test(txt(gs)));
 
   console.log("\n[5] list_devices");
   const ld = await call("list_devices", {});
   check("14 种型号", /14 种/.test(txt(ld)));
-  check("USG6000V 有 7 个 GE1/0 口", /USG6000V[\s\S]{0,200}GE1\/0\/0/.test(txt(ld)));
-
-  console.log("\n[6] generate_config");
-  const gc = await call("generate_config", { scenario: "vlan-l3", save_to_file: false });
-  check("含 vlan batch", /vlan batch 10 20/.test(txt(gc)));
-  check("含 Vlanif 网关", /interface Vlanif10\b/.test(txt(gc)));
-  check("接口名不带空格", !/interface\s+\S+\s+\d/.test(txt(gc)));
-  const gcOne = await call("generate_config", { scenario: "ospf-single", device: "R1", save_to_file: false });
-  check("单设备过滤", /R1/.test(txt(gcOne)) && !/R3/.test(txt(gcOne)));
-  const gcBad = await call("generate_config", { scenario: "ospf-single", device: "R9", save_to_file: false });
-  check("不存在的设备给出可选清单", gcBad.result.isError && /R9/.test(txt(gcBad)));
-
-  console.log("\n[7] generate_topo");
-  const gt = await call("generate_topo", { scenario: "ospf-single" });
-  const topoPath = (txt(gt).match(/([A-Z]:\\.*?\.topo)/) || [])[1];
-  check("返回 topo 路径", !!topoPath, txt(gt).slice(0, 200));
-  if (topoPath) {
-    const fs = require("fs");
-    const xml = fs.readFileSync(topoPath, "utf8");
-    check("文件存在且含 3 台设备", (xml.match(/<dev /g) || []).length === 3);
-    check("含 2 条链路", (xml.match(/<line /g) || []).length === 2);
-    check("CRLF 换行", xml.includes("\r\n"));
-    check("无 BOM", !xml.startsWith("\ufeff"));
-    check("声明 UNICODE 编码", xml.startsWith('<?xml version="1.0" encoding="UNICODE" ?>'));
-  }
+  check("USG6000V 端口含 GE0/0/0 与 GE1/0/0~6", /USG6000V[\s\S]{0,260}GE0\/0\/0[\s\S]{0,60}GE1\/0\/0/.test(txt(ld)), txt(ld).match(/USG6000V[\s\S]{0,300}/));
 
   console.log("\n[8] build_topology");
   const bt = await call("build_topology", {

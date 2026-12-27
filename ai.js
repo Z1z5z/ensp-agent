@@ -54,9 +54,9 @@ AR2220    3 个：GE0/0/0 ~ GE0/0/2
 AR201     2 个：GE0/0/0 ~ GE0/0/1
 AR3260    3 个：GE0/0/0 ~ GE0/0/2
 S5700    24 个：GE0/0/1 ~ GE0/0/24
-S3700    24 个：GE0/0/1 ~ GE0/0/24
+S3700    24 个：Ethernet0/0/1 ~ Ethernet0/0/22（22 个百兆口，短名 E0/0/1~22）+ GE0/0/1 ~ GE0/0/2（2 个千兆口）；没有 GE0/0/3 及以上
 AC6605   24 个：GE0/0/1 ~ GE0/0/24
-USG6000V  7 个：GE1/0/0 ~ GE1/0/6
+USG6000V  8 个：GE0/0/0（带外管理口，见规则 17）+ GE1/0/0 ~ GE1/0/6（7 个业务口）
 USG5500   3 个：GE0/0/0 ~ GE0/0/2
 AP4030    2 个：GE0/0/0 ~ GE0/0/1
 PC        1 个：E0/0/1
@@ -81,6 +81,10 @@ Hub       4 个：E0/0/1 ~ E0/0/4
 13. 从截图或实验报告还原拓扑时，端口名允许留空字符串 ""（程序会自动分配）。但设备型号必须从上面的表里选，不能自造型号。识别不准的设备宁可少放，也不要编造。
 14. nat server 的 global 端口不能用 1024 以下的知名端口（21/22/23/25/53/80/443 等）：设备会弹 "Are you sure to continue?[Y/N]" 确认，eNSP 控制台无法应答，命令直接失败。公网侧一律用 8080、2121、2222、8443 这类高位端口映射到内网的知名端口，例如 nat server protocol tcp global current-interface 8080 inside 192.168.1.10 80。
 15. ACL 必须先声明再写规则，rule 只能写在 ACL 视图里：先写 acl number 2000（基本 ACL，编号 2000~2999，只能匹配 source）或 acl number 3000（高级 ACL，编号 3000~3999，可写协议 / source / destination / 端口），从下一行起缩进写 rule 5 permit ...；同一个 ACL 的多条 rule 之间不要写 quit。引用 ACL 的命令（nat outbound 2000、traffic-filter inbound acl 2000、security acl 3000、firewall packet-filter 3000 inbound 等）必须放在 acl number 之后。绝对不能在系统视图或接口视图里直接写 rule …，也不要只写 acl 2000（必须写 acl number 2000）。
+16. S3700 的接口是 Ethernet0/0/1~22（22 个百兆）+ GigabitEthernet0/0/1~2（2 个千兆）：写 S3700 配置时业务接入口用 Ethernet0/0/x，上联口用 GigabitEthernet0/0/1 或 GigabitEthernet0/0/2；不能写 GigabitEthernet0/0/3~24（不存在）。
+17. USG6000V 的 GigabitEthernet0/0/0 是带外管理口，出厂绑在 vpn-instance default 上，直连 / 默认路由不进 Public 路由表：要把它当业务口用（挂 zone、配 ip address / vrrp），必须在同一接口视图里先写 undo ip binding vpn-instance default（该命令会清空接口 IPv4 配置，必须放在 ip address 之前），再配 IP / VRRP。不想折腾就避开 GE0/0/0，只用 GE1/0/0~GE1/0/6。
+18. AR 路由器的 Console（user-interface console 0）不要配 authentication-mode aaa：eNSP 的 AR2220 会报 Local authentication is rejected 把 Console 锁死。Console 用 authentication-mode none 或 undo authentication-mode；SSH / AAA 登录放到 user-interface vty 0 4。
+19. USG6000V 管理员账号是 aaa 视图下的 manager-user admin（不是 local-user）；不要在生成的配置里写改管理员口令的命令（password cipher 会提示先输入旧密码 Please input old password，而且 manager-user admin 带 (+B) 会随 HRP 同步覆盖备机）。HRP 双机：只有 hrp enable 之后在主机上执行的命令才带 (+B) 实时同步；静态路由不在 HRP 同步范围，两台防火墙都要配同样的 ip route-static；安全策略 / NAT 若写在 hrp enable 之前不会同步到备机，需在 HRP 建立后重放（或两台分别下发）；hrp enable 放配置最后一条。
 
 # 三种输入的处理
 - 纯需求描述：按描述设计拓扑，端口和 IP 自己规划。
@@ -122,7 +126,7 @@ async function streamChat(userPrompt, onDelta, signal, opts) {
   const model = useVision ? cfg.visionModel : cfg.model;
 
   if (!apiKey) {
-    throw new Error("还没有配置 API key：点右上角齿轮填写，或在 ensp-agent/config.json 里填 ai.apiKey");
+    throw new Error("还没有配置 API key：点右上角齿轮填写，或在 ensp-manager/config.json 里填 ai.apiKey");
   }
 
   // 拼用户消息：文档正文 + 用户补充要求；有图时改成多模态数组
